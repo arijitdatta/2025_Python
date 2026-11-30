@@ -7,8 +7,8 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 import gradio as gr
 import requests
 
-LLAMA_SERVER_URL = "http://127.0.0.1:8080/v1/chat/completions"
-LLAMA_HEALTH_URL = "http://127.0.0.1:8080/health"
+LLAMA_SERVER_URL = "http://127.0.0.1:9931/v1/chat/completions"
+LLAMA_HEALTH_URL = "http://127.0.0.1:9931/health"
 DB_FILE = "story_vault.enc"
 SALT_FILE = "vault.salt"
 
