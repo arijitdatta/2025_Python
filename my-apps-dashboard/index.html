@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101713">
+    <title>Flightdeck — Local App Control</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Flightdeck home">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <span>FLIGHTDECK<span class="brand-sub">LOCAL APP CONTROL</span></span>
+        </a>
+        <div class="topbar-right">
+          <div class="connection"><span class="connection-dot"></span> LOCAL SYSTEM</div>
+          <span class="clock" id="clock">--:--:--</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> DEVELOPER OPERATIONS / HOME BASE</p>
+            <h1>Good morning, <span>pilot.</span></h1>
+            <p class="intro-copy">Your projects, cleared for takeoff.</p>
+          </div>
+          <button class="add-button" id="add-module" type="button"><span>＋</span> ADD MODULE</button>
+        </section>
+
+        <section class="status-strip" aria-label="System status">
+          <div class="status-item">
+            <span class="status-label">FLIGHT SYSTEM</span>
+            <span class="status-value"><i class="live-dot"></i> OPERATIONAL</span>
+          </div>
+          <div class="status-divider"></div>
+          <div class="status-item">
+            <span class="status-label">ACTIVE APPS</span>
+            <span class="status-value" id="active-count">00 <small>/ 00</small></span>
+          </div>
+          <div class="status-divider"></div>
+          <div class="status-item">
+            <span class="status-label">LOCAL CONTROL</span>
+            <span class="status-value">127.0.0.1 <small>· SECURE</small></span>
+          </div>
+          <div class="status-spacer"></div>
+          <span class="status-note"><span class="status-note-mark">i</span> Toggle a switch to launch in Terminal</span>
+        </section>
+
+        <section class="hangar-heading">
+          <div>
+            <p class="eyebrow">YOUR FLEET</p>
+            <h2>App hangar <span id="module-total" class="total-pill">00</span></h2>
+          </div>
+          <span class="hangar-caption">LOCALHOST SERVICES</span>
+        </section>
+
+        <section class="module-grid" id="module-grid" aria-live="polite"></section>
+
+        <footer class="footer">
+          <span><span class="footer-mark">✳</span> BUILT FOR YOUR LOCAL WORKFLOW</span>
+          <span>ALL SYSTEMS NOMINAL <i class="live-dot"></i></span>
+        </footer>
+      </main>
+    </div>
+
+    <dialog id="module-dialog" class="module-dialog">
+      <form id="module-form">
+        <div class="dialog-top">
+          <div>
+            <p class="eyebrow">FLIGHT CONFIGURATION</p>
+            <h2 id="dialog-title">Configure module</h2>
+          </div>
+          <button class="icon-button" id="dialog-close" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <label>
+          MODULE NAME
+          <input name="name" maxlength="48" placeholder="e.g. Payments API" required>
+        </label>
+        <label>
+          WORKING FOLDER (OPTIONAL)
+          <input name="path" placeholder="Leave blank to use your home folder">
+          <span class="field-help">Leave blank to start in your macOS home folder.</span>
+        </label>
+        <label>
+          TERMINAL COMMANDS
+          <textarea name="command" rows="5" placeholder="python3 -m venv .venv&#10;source .venv/bin/activate&#10;pip install -r requirements.txt&#10;python app.py" required></textarea>
+          <span class="field-help">One command per line, run in order from the project folder. Stops if a command fails.</span>
+        </label>
+        <p class="dialog-error" id="dialog-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="delete-button" id="delete-module" type="button">REMOVE MODULE</button>
+          <span class="action-spacer"></span>
+          <button class="cancel-button" id="dialog-cancel" type="button">CANCEL</button>
+          <button class="save-button" type="submit">SAVE MODULE <span>→</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
