@@ -43,7 +43,7 @@
                 </a>
                 <div class="image-caption">
                   <p>{{ image.title }}</p>
-                  <small>{{ image.credit }} · {{ image.license }}</small>
+                  <small>{% if image.source %}{{ image.source }} · {% endif %}{{ image.credit }} · {{ image.license }}</small>
                   <a href="{{ image.page_url }}" target="_blank" rel="noopener noreferrer">Source &amp; usage details ↗</a>
                 </div>
               </article>

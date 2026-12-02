@@ -17,6 +17,7 @@ from flask import Flask, render_template, request
 APP_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get("SKETCH_DB_PATH", APP_DIR / "sketch_history.sqlite3"))
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+OPENVERSE_API = "https://api.openverse.org/v1/images/"
 USER_AGENT = "ArtistSketchHabit/1.0 (daily art reference search)"
 
 # A varied set of accessible subjects inspired by landscape, portrait, still-life,
@@ -179,49 +180,154 @@ def _plain_text(value: str) -> str:
     return " ".join(html.unescape(" ".join(extractor.parts)).split()).strip()
 
 
-def search_commons(subject: str) -> list[dict[str, str]]:
-    params = urlencode(
-        {
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": f"filetype:bitmap {subject}",
-            "gsrnamespace": 6,
-            "gsrlimit": 9,
-            "prop": "imageinfo",
-            "iiprop": "url|extmetadata",
-            "iiurlwidth": 800,
-            "format": "json",
-            "formatversion": 2,
-        }
-    )
-    req = Request(
-        f"{COMMONS_API}?{params}",
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-    )
-    with urlopen(req, timeout=15) as response:
-        payload = json.load(response)
+def _search_queries(subject: str) -> list[str]:
+    queries = [subject]
+    for separator in (
+        " in ",
+        " at ",
+        " after ",
+        " beside ",
+        " beneath ",
+        " above ",
+        " through ",
+        " under ",
+        " on ",
+        " around ",
+        " near ",
+        " by ",
+        " with ",
+    ):
+        prefix, separator, _ = subject.partition(separator)
+        if separator and prefix.strip():
+            queries.append(prefix.strip())
+            break
+    return queries
 
-    images = []
-    for page in payload.get("query", {}).get("pages", []):
-        image_info = (page.get("imageinfo") or [{}])[0]
-        image_url = image_info.get("thumburl") or image_info.get("url")
-        if not image_url:
-            continue
-        metadata = image_info.get("extmetadata", {})
-        artist = metadata.get("Artist", {}).get("value", "")
-        license_name = metadata.get("LicenseShortName", {}).get("value", "")
-        images.append(
+
+def search_commons(subject: str) -> list[dict[str, str]]:
+    for query in _search_queries(subject):
+        params = urlencode(
             {
-                "title": page.get("title", "Wikimedia Commons image"),
-                "url": image_url,
-                "page_url": image_info.get("descriptionurl", ""),
-                "credit": _plain_text(artist) or "Wikimedia Commons contributor",
-                "license": _plain_text(license_name) or "See source page",
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": f"filetype:bitmap {query}",
+                "gsrnamespace": 6,
+                "gsrlimit": 9,
+                "prop": "imageinfo",
+                "iiprop": "url|extmetadata",
+                "iiurlwidth": 800,
+                "format": "json",
+                "formatversion": 2,
             }
         )
-        if len(images) == 9:
-            break
-    return images
+        req = Request(
+            f"{COMMONS_API}?{params}",
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        )
+        with urlopen(req, timeout=15) as response:
+            payload = json.load(response)
+
+        images = []
+        for page in payload.get("query", {}).get("pages", []):
+            image_info = (page.get("imageinfo") or [{}])[0]
+            image_url = image_info.get("thumburl") or image_info.get("url")
+            if not image_url:
+                continue
+            metadata = image_info.get("extmetadata", {})
+            artist = metadata.get("Artist", {}).get("value", "")
+            license_name = metadata.get("LicenseShortName", {}).get("value", "")
+            images.append(
+                {
+                    "title": page.get("title", "Wikimedia Commons image"),
+                    "url": image_url,
+                    "page_url": image_info.get("descriptionurl", ""),
+                    "credit": _plain_text(artist) or "Wikimedia Commons contributor",
+                    "license": _plain_text(license_name) or "See source page",
+                    "source": "Wikimedia Commons",
+                }
+            )
+            if len(images) == 9:
+                break
+        if images:
+            return images
+    return []
+
+
+def search_openverse(subject: str) -> list[dict[str, str]]:
+    for query in _search_queries(subject):
+        params = urlencode({"q": query, "page_size": 9})
+        req = Request(
+            f"{OPENVERSE_API}?{params}",
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        )
+        with urlopen(req, timeout=15) as response:
+            payload = json.load(response)
+
+        images = []
+        for result in payload.get("results", []):
+            image_url = result.get("thumbnail") or result.get("url")
+            page_url = result.get("foreign_landing_url")
+            if not image_url or not page_url:
+                continue
+
+            license_code = result.get("license") or ""
+            license_version = result.get("license_version") or ""
+            if license_code.lower() == "cc0":
+                license_name = "CC0"
+            elif license_code.lower() == "pdm":
+                license_name = "Public Domain Mark"
+            elif license_code:
+                license_name = f"CC {license_code.upper()}"
+            else:
+                license_name = "See source page"
+            if license_version and license_code.lower() not in {"cc0", "pdm"}:
+                license_name = f"{license_name} {license_version}"
+
+            images.append(
+                {
+                    "title": result.get("title") or "Openverse image",
+                    "url": image_url,
+                    "page_url": page_url,
+                    "credit": _plain_text(result.get("creator") or "")
+                    or "Unknown creator",
+                    "license": license_name,
+                    "source": "Openverse",
+                }
+            )
+            if len(images) == 9:
+                break
+        if images:
+            return images
+    return []
+
+
+def search_images(subject: str) -> list[dict[str, str]]:
+    images = []
+    failed_sources = []
+    for source, search in (
+        ("Wikimedia Commons", search_commons),
+        ("Openverse", search_openverse),
+    ):
+        try:
+            images.extend(search(subject))
+        except (OSError, ValueError):
+            app.logger.exception("%s image search failed", source)
+            failed_sources.append(source)
+
+    if not images and failed_sources:
+        raise OSError(
+            f"Image search failed for {', '.join(failed_sources)}."
+        )
+
+    unique_images = []
+    seen_sources = set()
+    for image in images:
+        identity = image.get("page_url") or image["url"]
+        if identity in seen_sources:
+            continue
+        seen_sources.add(identity)
+        unique_images.append(image)
+    return unique_images
 
 
 def get_saved_session(connection: sqlite3.Connection, sketch_date: str):
@@ -261,9 +367,9 @@ def index():
                     else:
                         theme, subject = suggestion
                         try:
-                            images = search_commons(subject)
+                            images = search_images(subject)
                         except (OSError, ValueError) as exc:
-                            app.logger.exception("Wikimedia Commons search failed")
+                            app.logger.exception("Reference image search failed")
                             error = f"Image search failed: {exc}"
                         else:
                             if not images:
