@@ -6,17 +6,28 @@ llama-server \
 
 ./run_project.sh happychat story_vault_app.py
 
-The app keeps the full chat in an encrypted pending journal and restores it
-when the session is reopened. If the saved story summary does not fit the
-configured context budget, startup shows a
-"Wait condensing existing story so far" progress screen before enabling chat.
-Ending a session first secures the transcript, then incrementally updates the
-concise summary. The progress screen reports the current summary section;
-if summarization fails, the pending transcript is retained for retry.
+The app keeps the active chat in an encrypted pending journal and restores it
+when the session is reopened. At session end, the local model updates both a
+readable recap and a structured continuity state (current scene, characters,
+established facts, and open threads). The transcript is preserved separately
+in encrypted files under `story_vault.enc.archive`; the encrypted vault stores
+a lightweight keyword index. Chat requests retrieve a few matching archived
+turns and combine them with the current continuity state and recent dialogue.
+No embedding model or remote retrieval service is used.
+
+The archive is retained across successful session saves. Back up
+`story_vault.enc`, `vault.salt`, and the `story_vault.enc.archive` directory
+together. End Session immediately covers the workspace with an opaque black
+progress curtain. If a continuity update fails, the app clears the visible
+chat, closes the curtain, and returns to the password screen; the encrypted
+pending transcript is retained and restored only after the master password is
+entered. If the saved recap does not fit the configured context budget, startup
+first offers a condensation step before enabling chat.
 
 The chat request budget reserves space for the reply and a safety margin
 within the server's `-c 4096` context. Older turns are omitted from the model
-request as needed, but remain in the encrypted transcript until the summary
-is committed.
+request as needed, and lower-ranked archived memories are dropped before
+recent dialogue. All model requests target the local llama-server at
+`127.0.0.1`.
 
 

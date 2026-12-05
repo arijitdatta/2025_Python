@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -62,7 +63,11 @@ class StoryVaultPersistenceTests(unittest.TestCase):
 
         with (
             patch.object(app, "tokenize_text", return_value=80),
-            patch.object(app, "stream_completion", side_effect=RuntimeError("offline")),
+            patch.object(
+                app,
+                "stream_completion",
+                side_effect=lambda *_args: iter(["This is not JSON."]),
+            ) as stream_mock,
         ):
             outputs = list(
                 app.end_session(
@@ -82,20 +87,56 @@ class StoryVaultPersistenceTests(unittest.TestCase):
             app.load_encrypted_db("test-password")["story_so_far"],
             "Previous summary.",
         )
+        self.assertEqual(stream_mock.call_count, 2)
         self.assertIn("retained", outputs[-1][0]["value"])
+        self.assertIn("invalid continuity data after retry", outputs[-1][0]["value"])
+        self.assertIn("Enter your master password", outputs[-1][0]["value"])
+        self.assertEqual(outputs[-1][1]["value"], "")
+        self.assertTrue(outputs[-1][1]["visible"])
+        self.assertTrue(outputs[-1][2]["visible"])
+        self.assertFalse(outputs[-1][3]["visible"])
+        self.assertEqual(outputs[-1][4:8], ("", "", "", []))
+        self.assertFalse(outputs[-1][9]["visible"])
+        self.assertIn("background:#000", outputs[0][9]["value"])
+
+        with (
+            patch.object(app, "count_messages_tokens", return_value=80),
+            patch.object(app, "check_llm_led", return_value="connected"),
+        ):
+            resumed = list(app.start_session("test-password"))
+        self.assertEqual(
+            resumed[-1][7],
+            [
+                {"role": "user", "content": "We find a hidden map."},
+                {"role": "assistant", "content": "The map reveals a route."},
+            ],
+        )
 
     def test_successful_end_session_commits_compact_summary(self):
         old_summary = " ".join(f"oldfact{index}" for index in range(400))
         self.seed_vault_and_journal(summary=old_summary)
         compact_summary = " ".join(f"fact{index}" for index in range(230))
+        continuity_state = {
+            "current_scene": "At the edge of the northern forest.",
+            "characters": ["Mira is carrying the map."],
+            "established_facts": ["The map reveals a route."],
+            "open_threads": ["Who made the map?"],
+        }
+        memory_update = (
+            "The continuity update is:\n```json\n"
+            + json.dumps(
+                {"recap": compact_summary, "continuity_state": continuity_state}
+            )
+            + "\n```"
+        )
 
         with (
             patch.object(app, "tokenize_text", return_value=80),
             patch.object(
                 app,
                 "stream_completion",
-                side_effect=lambda *_args: iter([compact_summary]),
-            ),
+                side_effect=[iter(["not JSON"]), iter([memory_update])],
+            ) as stream_mock,
         ):
             outputs = list(
                 app.end_session(
@@ -112,9 +153,20 @@ class StoryVaultPersistenceTests(unittest.TestCase):
 
         saved = app.load_encrypted_db("test-password")
         self.assertEqual(saved["story_so_far"], compact_summary)
+        self.assertEqual(saved["continuity_state"], continuity_state)
         self.assertEqual(saved["history"], [])
+        self.assertEqual(len(saved["event_archive_index"]), 1)
+        archived_id = saved["event_archive_index"][0]["id"]
+        archived_history = app.load_archive_session(
+            "test-password", archived_id
+        )["history"]
+        self.assertEqual(archived_history[0]["content"], "We find a hidden map.")
+        archive_file = app.archive_file_path(archived_id)
+        with open(archive_file, "rb") as archive:
+            self.assertNotIn(b"We find a hidden map.", archive.read())
         self.assertFalse(os.path.exists(app.PENDING_FILE))
         self.assertIn("saved", outputs[-1][0]["value"])
+        self.assertEqual(stream_mock.call_count, 2)
 
     def test_startup_compacts_legacy_summary_and_restores_pending_history(self):
         old_summary = " ".join(f"detail{index}" for index in range(400))
@@ -220,6 +272,110 @@ class StoryVaultPersistenceTests(unittest.TestCase):
             app.CONTEXT_SIZE - app.CHAT_MAX_TOKENS - app.CONTEXT_SAFETY_TOKENS,
         )
         self.assertIn("Continue the story.", sent_messages[-1]["content"])
+
+    def test_chat_retrieves_relevant_encrypted_archived_event(self):
+        self.seed_vault_and_journal()
+        archived_history = [
+            {
+                "role": "user",
+                "content": "Mira hides the silver compass beneath the broken clock.",
+            },
+            {
+                "role": "assistant",
+                "content": "The broken clock conceals the compass.",
+            },
+        ]
+        app.save_archive_session("test-password", "older-session", archived_history)
+        vault = app.load_encrypted_db("test-password")
+        vault["event_archive_index"] = [
+            {
+                "id": "older-session",
+                "keywords": app.archive_keywords(archived_history),
+            }
+        ]
+        app.save_encrypted_db("test-password", vault)
+        sent_messages = []
+
+        def capture_request(_url, **kwargs):
+            sent_messages.extend(kwargs["json"]["messages"])
+            return FakeStreamingResponse()
+
+        with (
+            patch.object(app, "count_messages_tokens", return_value=100),
+            patch.object(app.requests, "post", side_effect=capture_request),
+        ):
+            list(
+                app.chat_step(
+                    "Where did Mira hide the silver compass?",
+                    [],
+                    "test-password",
+                    "A character",
+                    "A storyline",
+                    "Previous summary.",
+                )
+            )
+
+        system_prompt = sent_messages[0]["content"]
+        self.assertIn("[RELEVANT PAST EVENTS]", system_prompt)
+        self.assertIn("broken clock", system_prompt)
+
+    def test_chat_drops_lower_ranked_memories_to_stay_within_context_budget(self):
+        self.seed_vault_and_journal()
+        archived_sessions = [
+            ("lowest", "Mira compass MEMORY_LOWEST"),
+            ("middle", "Mira silver compass MEMORY_MIDDLE"),
+            ("highest", "Mira hide silver compass MEMORY_HIGHEST"),
+        ]
+        archive_index = []
+        for session_id, event in archived_sessions:
+            history = [
+                {
+                    "role": "user",
+                    "content": (event + " filler " * 200)[:900],
+                },
+                {
+                    "role": "assistant",
+                    "content": (event + " filler " * 200)[:900],
+                },
+            ]
+            app.save_archive_session("test-password", session_id, history)
+            archive_index.append(
+                {"id": session_id, "keywords": app.archive_keywords(history)}
+            )
+        vault = app.load_encrypted_db("test-password")
+        vault["event_archive_index"] = archive_index
+        app.save_encrypted_db("test-password", vault)
+        sent_messages = []
+
+        def count_tokens(messages):
+            return sum(len(message["content"]) for message in messages)
+
+        def capture_request(_url, **kwargs):
+            sent_messages.extend(kwargs["json"]["messages"])
+            return FakeStreamingResponse()
+
+        with (
+            patch.object(app, "count_messages_tokens", side_effect=count_tokens),
+            patch.object(app.requests, "post", side_effect=capture_request),
+        ):
+            list(
+                app.chat_step(
+                    "Where did Mira hide the silver compass?",
+                    [],
+                    "test-password",
+                    "A character",
+                    "A storyline",
+                    "Previous summary.",
+                )
+            )
+
+        system_prompt = sent_messages[0]["content"]
+        self.assertIn("MEMORY_HIGHEST", system_prompt)
+        self.assertNotIn("MEMORY_LOWEST", system_prompt)
+        self.assertLessEqual(
+            count_tokens(sent_messages),
+            app.CONTEXT_SIZE - app.CHAT_MAX_TOKENS - app.CONTEXT_SAFETY_TOKENS,
+        )
 
 
 if __name__ == "__main__":
