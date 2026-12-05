@@ -4,9 +4,7 @@ llama-server \
   -ngl 99 \
   --port 8080
 
-cd /Users/arijitdatta/Documents/Programming/Python/happychat
-source venv/bin/activate
-python story_vault_app.py
+./run_project.sh happychat story_vault_app.py
 
 The app keeps the full chat in an encrypted pending journal and restores it
 when the session is reopened. If the saved story summary does not fit the

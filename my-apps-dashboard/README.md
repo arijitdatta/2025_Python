@@ -22,19 +22,17 @@ example:
 | Spring Boot installed Maven | `/Users/you/Projects/catalog-api` | `mvn spring-boot:run` |
 | Python | `/Users/you/Projects/weather-service` | `python3 app.py` |
 
-For Python projects that need a virtual environment and dependencies, enter
-each step on its own line in **Terminal Commands**:
+For Python projects inside this workspace, run them with the shared root
+environment and their project-specific `requirements.txt`:
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+./run_project.sh <project-directory> <python-script>
 ```
 
-The script runs from the configured project folder and stops if a command
-fails. You can omit a `cd` line because the dashboard changes to that folder
-before running your commands.
+For example: `./run_project.sh home-weather-station main.py`. This installs
+the selected project's requirements into the workspace-root `.venv` before
+running its script. The dashboard's **Terminal Commands** can use that command
+from the workspace root.
 
 Use **Add module** to add more apps. Configuration is saved in `modules.json` in
 this folder. The dashboard binds only to `127.0.0.1`; module commands run as
