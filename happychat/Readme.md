@@ -30,4 +30,14 @@ request as needed, and lower-ranked archived memories are dropped before
 recent dialogue. All model requests target the local llama-server at
 `127.0.0.1`.
 
+Use **Generate Scene** to create a fresh, in-world opening from the character,
+storyline, and current recap. The scene is saved as an assistant turn without
+revealing a synopsis; clues are revealed during play. The Storyline Card panel
+keeps a separate `E1`, `E2`, etc. episode log, updated when a session with new
+turns is saved; the Story So Far recap remains separate.
+The episode log is included when generating a new scene, not in every chat
+turn, to keep routine prompts lean.
+Enter `[bored]` to end and save the session without sending that command to the
+character.
+
 

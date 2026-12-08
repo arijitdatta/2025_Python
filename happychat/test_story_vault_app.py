@@ -153,6 +153,10 @@ class StoryVaultPersistenceTests(unittest.TestCase):
 
         saved = app.load_encrypted_db("test-password")
         self.assertEqual(saved["story_so_far"], compact_summary)
+        self.assertEqual(
+            saved["storyline_episodes"],
+            "E1 - At the edge of the northern forest.",
+        )
         self.assertEqual(saved["continuity_state"], continuity_state)
         self.assertEqual(saved["history"], [])
         self.assertEqual(len(saved["event_archive_index"]), 1)
@@ -167,6 +171,100 @@ class StoryVaultPersistenceTests(unittest.TestCase):
         self.assertFalse(os.path.exists(app.PENDING_FILE))
         self.assertIn("saved", outputs[-1][0]["value"])
         self.assertEqual(stream_mock.call_count, 2)
+
+    def test_episode_log_keeps_prior_episodes_and_adds_one_line(self):
+        episode_log = app.append_episode_line(
+            "E1 - The first clue.", "The signal returns."
+        )
+        self.assertEqual(
+            episode_log,
+            "E1 - The first clue.\nE2 - The signal returns.",
+        )
+
+    def test_start_moves_legacy_episode_log_into_storyline_panel(self):
+        self.seed_vault_and_journal(
+            summary="The journey begins.\n\n[EPISODE LOG]\nE1 - A hidden map appears."
+        )
+
+        with (
+            patch.object(app, "count_messages_tokens", return_value=80),
+            patch.object(app, "check_llm_led", return_value="connected"),
+        ):
+            outputs = list(app.start_session("test-password"))
+
+        self.assertEqual(outputs[-1][6], "The journey begins.")
+        self.assertEqual(outputs[-1][12], "E1 - A hidden map appears.")
+        self.assertEqual(
+            app.load_pending_journal("test-password")["base_summary"],
+            "The journey begins.",
+        )
+
+    def test_scene_generator_saves_a_hidden_synopsis_free_opening(self):
+        self.seed_vault_and_journal()
+        vault = app.load_encrypted_db("test-password")
+        vault["storyline_episodes"] = "E1 - The map appeared beneath the ice."
+        app.save_encrypted_db("test-password", vault)
+        opening = "A bell rings beneath the frozen lake. Mira turns toward you. "
+        opening += "Something answers from under the ice."
+
+        with (
+            patch.object(app, "count_messages_tokens", return_value=80),
+            patch.object(
+                app,
+                "stream_completion",
+                return_value=iter([opening]),
+            ) as stream_mock,
+        ):
+            outputs = list(
+                app.generate_scene(
+                    "test-password",
+                    [],
+                    "A character",
+                    "A storyline",
+                    "Previous summary.",
+                )
+            )
+
+        saved = app.load_pending_journal("test-password")
+        self.assertEqual(saved["history"][-1], {"role": "assistant", "content": opening})
+        self.assertEqual(outputs[-1][0], saved["history"])
+        self.assertEqual(outputs[-1][1]["value"], "A new scene unfolds.")
+        self.assertFalse(outputs[-1][2]["visible"])
+        prompt = stream_mock.call_args.args[0]
+        self.assertIn("Previous summary.", prompt)
+        self.assertIn("A storyline", prompt)
+        self.assertIn("[EPISODE PROGRESSION]", prompt)
+        self.assertIn("E1 - The map appeared beneath the ice.", prompt)
+        self.assertIn("Do not explain the scene", prompt)
+        self.assertEqual(stream_mock.call_args.kwargs["temperature"], 0.85)
+
+    def test_bored_command_routes_to_end_session_without_chatting(self):
+        end_result = tuple(range(10))
+        with (
+            patch.object(app, "end_session", return_value=iter([end_result])) as end_mock,
+            patch.object(app, "chat_step") as chat_mock,
+        ):
+            outputs = list(
+                app.handle_message(
+                    " [BORED] ",
+                    [],
+                    "test-password",
+                    "A character",
+                    "A storyline",
+                    "Previous summary.",
+                )
+            )
+
+        end_mock.assert_called_once_with(
+            "test-password",
+            "A character",
+            "A storyline",
+            "Previous summary.",
+            [],
+        )
+        chat_mock.assert_not_called()
+        self.assertEqual(outputs[0][:11], ("", 7, 0, 1, 2, 3, 4, 5, 6, 8, 9))
+        self.assertEqual(len(outputs[0]), 12)
 
     def test_startup_compacts_legacy_summary_and_restores_pending_history(self):
         old_summary = " ".join(f"detail{index}" for index in range(400))
@@ -206,7 +304,7 @@ class StoryVaultPersistenceTests(unittest.TestCase):
             app.load_pending_journal("test-password")["base_summary"], compact_summary
         )
         self.assertTrue(
-            any("Wait condensing existing story so far" in output[-1]["value"]
+            any("Wait condensing existing story so far" in output[11]["value"]
                 for output in outputs[:-1])
         )
 
@@ -287,6 +385,7 @@ class StoryVaultPersistenceTests(unittest.TestCase):
         ]
         app.save_archive_session("test-password", "older-session", archived_history)
         vault = app.load_encrypted_db("test-password")
+        vault["storyline_episodes"] = "E1 - The compass was hidden."
         vault["event_archive_index"] = [
             {
                 "id": "older-session",
@@ -318,6 +417,7 @@ class StoryVaultPersistenceTests(unittest.TestCase):
         system_prompt = sent_messages[0]["content"]
         self.assertIn("[RELEVANT PAST EVENTS]", system_prompt)
         self.assertIn("broken clock", system_prompt)
+        self.assertNotIn("E1 - The compass was hidden.", system_prompt)
 
     def test_chat_drops_lower_ranked_memories_to_stay_within_context_budget(self):
         self.seed_vault_and_journal()
