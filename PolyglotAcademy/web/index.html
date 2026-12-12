@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polyglot Academy</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182332;
+      --muted: #64748b;
+      --paper: #f4f7fb;
+      --card: #fff;
+      --line: #e2e8f0;
+      --blue: #3455db;
+      --blue-dark: #233fb4;
+      --green: #18794e;
+      --red: #b42318;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+    aside { background: #17243b; color: #fff; padding: 26px 16px; }
+    .brand { font-size: 20px; font-weight: 750; line-height: 1.2; margin: 0 8px 5px; }
+    .brand-sub { color: #b6c3d8; font-size: 12px; margin: 0 8px 28px; }
+    .nav { display: grid; gap: 7px; }
+    .nav button {
+      background: transparent; color: #d7e0ef; border: 0; border-radius: 8px;
+      padding: 11px 12px; text-align: left;
+    }
+    .nav button:hover, .nav button.active { background: #2a3a58; color: white; }
+    main { min-width: 0; }
+    header {
+      height: 76px; display: flex; align-items: center; justify-content: space-between;
+      gap: 18px; padding: 0 30px; background: var(--card); border-bottom: 1px solid var(--line);
+    }
+    .profile-tools { display: flex; align-items: center; gap: 10px; }
+    .profile-tools label { color: var(--muted); font-size: 13px; }
+    .profile-tools select { width: 190px; }
+    .content { max-width: 1280px; margin: auto; padding: 28px 30px 42px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    h1 { font-size: 24px; margin: 0 0 5px; }
+    h2 { font-size: 17px; margin: 0 0 14px; }
+    h3 { font-size: 15px; margin: 0 0 8px; }
+    p { line-height: 1.55; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 20px; margin: 16px 0; box-shadow: 0 2px 6px #15243b08;
+    }
+    .card-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .metric { padding: 16px; background: #f7f9fc; border-radius: 9px; }
+    .metric strong { display: block; font-size: 23px; margin-top: 5px; }
+    .progress { height: 10px; background: #e8edf6; border-radius: 99px; overflow: hidden; }
+    .progress span { display: block; height: 100%; background: var(--blue); transition: width .2s ease; }
+    .progress-line { display: flex; align-items: center; gap: 12px; }
+    .progress-line .progress { flex: 1; }
+    .btn {
+      background: var(--blue); color: white; border: 1px solid var(--blue);
+      border-radius: 8px; padding: 9px 14px; font-weight: 650;
+    }
+    .btn:hover { background: var(--blue-dark); }
+    .btn.secondary { background: white; color: var(--ink); border-color: var(--line); }
+    .btn.secondary:hover { background: #f7f9fc; }
+    .btn:disabled { opacity: .55; cursor: wait; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 9px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { color: var(--muted); text-align: left; font-weight: 600; background: #f8fafc; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: #f7f9ff; }
+    .pill { display: inline-block; padding: 4px 8px; border-radius: 99px; font-size: 12px; }
+    .pill.active { background: #fff2cc; color: #805500; }
+    .pill.completed { background: #e5f6ec; color: #17653f; }
+    .pill.locked { background: #edf1f6; color: #64748b; }
+    .notice { padding: 13px 15px; border-radius: 8px; background: #edf3ff; color: #24429b; }
+    .notice.error { background: #fff0ef; color: var(--red); }
+    .notice.success { background: #eaf8ef; color: var(--green); }
+    .lesson-text { white-space: pre-wrap; line-height: 1.75; font-size: 16px; }
+    .form-grid { display: grid; grid-template-columns: 220px minmax(250px, 1fr); gap: 12px; align-items: center; }
+    .form-grid label { color: #344256; font-size: 14px; }
+    input, select, textarea {
+      border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 10px;
+      background: white; color: var(--ink); width: 100%;
+    }
+    input[type="checkbox"] { width: auto; }
+    textarea { min-height: 175px; resize: vertical; line-height: 1.5; }
+    .checkbox-row { display: flex; flex-wrap: wrap; gap: 20px; }
+    .checkbox-row label { display: flex; align-items: center; gap: 7px; }
+    .status { padding: 10px 30px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+    dialog {
+      border: 1px solid var(--line); border-radius: 14px; padding: 0;
+      width: min(700px, calc(100vw - 28px)); max-height: 88vh; box-shadow: 0 20px 70px #0f172a44;
+    }
+    dialog::backdrop { background: #0f172a77; }
+    .dialog-head { padding: 18px 22px; border-bottom: 1px solid var(--line); }
+    .dialog-body { padding: 18px 22px; overflow-y: auto; max-height: 65vh; }
+    .dialog-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+    .question { margin: 0 0 18px; }
+    .question label { display: block; font-weight: 650; line-height: 1.45; margin-bottom: 7px; }
+    .question textarea { min-height: 68px; }
+    .hidden { display: none !important; }
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { padding: 12px; }
+      .brand, .brand-sub { display: none; }
+      .nav { grid-template-columns: repeat(5, minmax(70px, 1fr)); overflow-x: auto; }
+      .nav button { text-align: center; font-size: 12px; padding: 9px 5px; }
+      header { height: auto; min-height: 70px; padding: 12px 16px; }
+      .profile-tools { flex-wrap: wrap; justify-content: flex-end; }
+      .profile-tools select { width: 145px; }
+      .content { padding: 18px 14px 30px; }
+      .card-row { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; gap: 5px; }
+      .status { padding: 10px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand">Polyglot<br>Academy</div>
+      <div class="brand-sub">Your personal language school</div>
+      <nav class="nav" aria-label="Main menu">
+        <button class="active" data-view="dashboard">Dashboard</button>
+        <button data-view="study">Study</button>
+        <button data-view="homework">Homework</button>
+        <button data-view="mistakes">Mistake ledger</button>
+        <button data-view="settings">Settings</button>
+      </nav>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <strong id="header-title">Welcome</strong>
+          <div class="small muted" id="header-subtitle">Create a profile to begin learning</div>
+        </div>
+        <div class="profile-tools">
+          <label for="profile-picker">Language</label>
+          <select id="profile-picker" aria-label="Active language"></select>
+          <button class="btn" id="new-profile">＋ New profile</button>
+        </div>
+      </header>
+      <div class="content">
+        <section class="view active" id="view-dashboard">
+          <h1>Learning dashboard</h1>
+          <p class="muted">Your active class, course progress, and weekly plan.</p>
+          <div class="card card-row">
+            <div class="metric"><span class="muted small">Current level</span><strong id="metric-level">—</strong></div>
+            <div class="metric"><span class="muted small">Learning track</span><strong id="metric-track">—</strong></div>
+            <div class="metric"><span class="muted small">Active class</span><strong id="metric-session">—</strong></div>
+          </div>
+          <div class="card">
+            <h2>Course progress</h2>
+            <div class="progress-line"><div class="progress"><span id="progress-fill" style="width:0%"></span></div><strong id="progress-label">No course</strong></div>
+          </div>
+          <div class="card">
+            <div class="section-head">
+              <div><h2>Syllabus</h2><p class="muted small">Two classes per week. Select a class for its objectives.</p></div>
+              <button class="btn secondary hidden" id="diagnostic-button">Start C1/C2 diagnostic</button>
+            </div>
+            <div class="table-wrap">
+              <table><thead><tr><th>Week</th><th>Class</th><th>Topic</th><th>CEFR</th><th>Status</th></tr></thead><tbody id="syllabus-body"></tbody></table>
+            </div>
+            <div class="notice hidden" id="session-details"></div>
+            <div class="btn-row" style="margin-top:12px"><button class="btn secondary hidden" id="history-button">View saved class log</button></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-study">
+          <h1>Classwork</h1>
+          <p class="muted" id="study-intro">Choose a study mode for your active syllabus class.</p>
+          <div class="card">
+            <h2>Choose a mode</h2>
+            <div class="btn-row">
+              <button class="btn" id="reading-button">Reading class</button>
+              <button class="btn" id="listening-button">Listening class</button>
+              <button class="btn" id="speaking-button">Speaking practice</button>
+            </div>
+            <div class="checkbox-row" style="margin-top:15px">
+              <label><input id="furigana-toggle" type="checkbox" checked> Japanese furigana</label>
+              <label><input id="romaji-toggle" type="checkbox" checked> Japanese romaji</label>
+            </div>
+          </div>
+          <div class="card">
+            <h2 id="study-result-title">Class activity</h2>
+            <div class="lesson-text" id="study-result">Your lesson text and feedback will appear here.</div>
+          </div>
+        </section>
+
+        <section class="view" id="view-homework">
+          <h1>Homework</h1>
+          <p class="muted">Submit work for your active class. Grading updates recurring mistakes and unlocks the next session.</p>
+          <div class="card">
+            <div class="btn-row" style="margin-bottom:12px">
+              <label class="btn secondary" for="homework-file">Open .txt or .md file</label>
+              <input class="hidden" id="homework-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+              <button class="btn" id="homework-submit">Grade and submit</button>
+            </div>
+            <textarea id="homework-text" placeholder="Paste or type your homework here…"></textarea>
+          </div>
+          <div class="card"><h2>Grading and action steps</h2><div id="homework-feedback" class="lesson-text muted">Feedback will appear here after submission.</div></div>
+        </section>
+
+        <section class="view" id="view-mistakes">
+          <h1>Mistake ledger</h1>
+          <p class="muted">Recurring errors are remembered and used to shape future practice.</p>
+          <div class="card table-wrap">
+            <table><thead><tr><th>Error type</th><th>Frequency</th><th>Example</th><th>Explanation</th></tr></thead><tbody id="mistakes-body"></tbody></table>
+          </div>
+          <div class="card"><h2>Remediation drills</h2><div id="drill-details" class="lesson-text muted">Select a mistake to see its drills.</div></div>
+        </section>
+
+        <section class="view" id="view-settings">
+          <h1>Settings</h1>
+          <p class="muted">Choose an inference backend and configure local model and audio tools.</p>
+          <div class="card">
+            <div class="form-grid">
+              <label for="backend-mode">Inference mode</label>
+              <select id="backend-mode"><option value="local">Local llama.cpp</option><option value="gemini">Google Gemini</option><option value="hybrid">Hybrid fallback</option></select>
+              <label for="local-url">Local server URL</label><input id="local-url">
+              <label for="local-model">Local model for this language</label><input id="local-model">
+              <label for="gemini-model">Gemini model</label><input id="gemini-model">
+              <label for="whisper-path">whisper.cpp executable</label><input id="whisper-path">
+              <label for="whisper-model">Whisper model file</label><input id="whisper-model">
+              <label for="record-seconds">Recording length (seconds)</label><input id="record-seconds" type="number" min="1" max="300">
+            </div>
+            <div class="btn-row" style="margin-top:18px">
+              <button class="btn" id="save-settings">Save settings</button>
+              <button class="btn secondary" id="check-updates">Check Hugging Face model</button>
+            </div>
+            <p class="muted small">The local model name is saved separately for each language profile. Switch languages to configure their models independently. New profiles start with the default model name.</p>
+            <p class="muted small" style="margin-top:16px">Gemini is optional. Add GEMINI_API_KEY to PolyglotAcademy/.env. Listening uses macOS say/afplay; Speaking uses sounddevice and whisper.cpp.</p>
+          </div>
+        </section>
+      </div>
+      <footer class="status" id="status">Ready</footer>
+    </main>
+  </div>
+
+  <dialog id="profile-dialog">
+    <form id="profile-form">
+      <div class="dialog-head"><h2>Create a language profile</h2><span class="muted small">Each profile has its own course and learning history.</span></div>
+      <div class="dialog-body form-grid">
+        <label for="new-language">Language</label><input id="new-language" required placeholder="e.g. German">
+        <label for="new-track">Learning track</label>
+        <select id="new-track"><option value="zero_to_hero">Zero-to-Hero</option><option value="refresher">Refresher / Mastery</option></select>
+        <label for="new-level">Starting CEFR level</label>
+        <select id="new-level"><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
+        <label for="hf-repo">Hugging Face repo (optional)</label><input id="hf-repo" placeholder="owner/model-GGUF">
+        <label for="hf-file">GGUF filename (optional)</label><input id="hf-file" placeholder="model.Q4_K_M.gguf">
+      </div>
+      <div class="dialog-foot"><button class="btn secondary" type="button" data-close="profile-dialog">Cancel</button><button class="btn" type="submit">Create profile</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="answers-dialog">
+    <form id="answers-form">
+      <div class="dialog-head"><h2 id="answers-title">Your answers</h2><span class="muted small">Your responses are sent to the active tutor for feedback.</span></div>
+      <div class="dialog-body" id="questions-container"></div>
+      <div class="dialog-foot"><button class="btn secondary" type="button" data-close="answers-dialog">Cancel</button><button class="btn" type="submit">Submit answers</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    "use strict";
+    const TOKEN = "__POLYGLOT_TOKEN__";
+    const $ = (selector) => document.querySelector(selector);
+    let appState = null;
+    let selectedSession = null;
+    let selectedMistake = null;
+    let currentLesson = null;
+    let busyCount = 0;
+
+    async function api(path, options = {}) {
+      const headers = {"X-Polyglot-Token": TOKEN, ...(options.headers || {})};
+      if (options.body && typeof options.body !== "string") {
+        headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(options.body);
+      }
+      const response = await fetch(path, {...options, headers});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+      return data;
+    }
+
+    function setStatus(message, kind = "") {
+      const footer = $("#status");
+      footer.textContent = message;
+      footer.className = `status ${kind}`;
+    }
+
+    function setBusy(delta) {
+      busyCount = Math.max(0, busyCount + delta);
+      document.querySelectorAll("button, select, input, textarea").forEach((element) => {
+        if (element.id === "profile-picker" && !appState?.profiles?.length) return;
+        if (element.id === "homework-file") return;
+        element.disabled = busyCount > 0;
+      });
+    }
+
+    async function refreshState() {
+      appState = await api("/api/state");
+      renderState();
+    }
+
+    function renderState() {
+      const profiles = appState.profiles || [];
+      const picker = $("#profile-picker");
+      const previous = picker.value;
+      picker.replaceChildren();
+      profiles.forEach((profile) => {
+        const option = document.createElement("option");
+        option.value = profile.language;
+        option.textContent = profile.language;
+        picker.append(option);
+      });
+      picker.value = appState.active_language || previous;
+      $("#header-title").textContent = appState.profile
+        ? `${appState.profile.language} language school`
+        : "Welcome";
+      $("#header-subtitle").textContent = appState.profile
+        ? `${trackLabel(appState.profile.track_type)} · ${appState.profile.current_cefr}`
+        : "Create a profile to begin learning";
+      $("#metric-level").textContent = appState.profile?.current_cefr || "—";
+      $("#metric-track").textContent = appState.profile ? trackLabel(appState.profile.track_type) : "—";
+      const active = appState.active_session;
+      $("#metric-session").textContent = active ? `${active.week} · ${active.session}` : "—";
+      $("#study-intro").textContent = active
+        ? `${appState.profile.language} · Week ${active.week}, Class ${active.session}: ${active.topic}`
+        : "Create a profile and open a course to start classwork.";
+      $("#diagnostic-button").classList.toggle("hidden", !(appState.diagnostic_questions || []).length);
+      const sessions = appState.syllabus?.sessions || [];
+      const done = sessions.filter((session) => session.status === "completed").length;
+      const pct = sessions.length ? Math.round((done / sessions.length) * 100) : 0;
+      $("#progress-fill").style.width = `${pct}%`;
+      $("#progress-label").textContent = sessions.length ? `${done}/${sessions.length} classes · ${pct}%` : "No course";
+      $("#syllabus-body").replaceChildren();
+      sessions.forEach((session) => {
+        const row = document.createElement("tr");
+        row.className = "clickable";
+        row.addEventListener("click", () => selectSession(session, row));
+        row.addEventListener("dblclick", () => showHistory(session));
+        for (const value of [session.week, session.session, session.topic, session.cefr_target]) {
+          const cell = document.createElement("td");
+          cell.textContent = value ?? "";
+          row.append(cell);
+        }
+        const statusCell = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = `pill ${session.status}`;
+        pill.textContent = session.status;
+        statusCell.append(pill);
+        row.append(statusCell);
+        $("#syllabus-body").append(row);
+      });
+      renderMistakes();
+      loadSettings();
+      if (!profiles.length) {
+        setStatus("Create your first language profile to get started.");
+      }
+    }
+
+    function trackLabel(value) {
+      return value === "refresher" ? "Refresher / Mastery" : "Zero-to-Hero";
+    }
+
+    function selectSession(session, row) {
+      selectedSession = session;
+      document.querySelectorAll("#syllabus-body tr").forEach((item) => item.style.background = "");
+      row.style.background = "#eef2ff";
+      const details = $("#session-details");
+      details.classList.remove("hidden");
+      details.replaceChildren();
+      const heading = document.createElement("strong");
+      heading.textContent = `${session.status.toUpperCase()} · Week ${session.week}, Class ${session.session}`;
+      const objectives = document.createElement("p");
+      objectives.textContent = `Objectives: ${(session.classwork_objectives || []).join("; ")}`;
+      const homework = document.createElement("p");
+      homework.textContent = `Homework: ${session.homework_assignment || ""}`;
+      details.append(heading, objectives, homework);
+      $("#history-button").classList.remove("hidden");
+    }
+
+    function renderMistakes() {
+      const body = $("#mistakes-body");
+      body.replaceChildren();
+      selectedMistake = null;
+      const mistakes = appState.mistakes || [];
+      mistakes.forEach((mistake, index) => {
+        const row = document.createElement("tr");
+        row.className = "clickable";
+        row.addEventListener("click", () => {
+          selectedMistake = index;
+          $("#drill-details").textContent = (mistake.remediation_drills || []).length
+            ? mistake.remediation_drills.map((drill) => `• ${drill}`).join("\n")
+            : "No remediation drills recorded.";
+        });
+        for (const value of [mistake.error_type, mistake.frequency, mistake.example, mistake.explanation]) {
+          const cell = document.createElement("td");
+          cell.textContent = value ?? "";
+          row.append(cell);
+        }
+        body.append(row);
+      });
+      if (!mistakes.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4;
+        cell.className = "muted";
+        cell.textContent = "No recurring mistakes logged yet.";
+        row.append(cell);
+        body.append(row);
+      }
+    }
+
+    function loadSettings() {
+      const config = appState.config || {};
+      $("#backend-mode").value = config.backend_mode || "local";
+      $("#local-url").value = config.local_base_url || "";
+      $("#local-model").value = appState.profile?.local_model || config.local_model || "";
+      $("#gemini-model").value = config.gemini_model || "";
+      $("#whisper-path").value = config.whisper_cpp_path || "";
+      $("#whisper-model").value = config.whisper_model_path || "";
+      $("#record-seconds").value = config.recording_seconds || 15;
+    }
+
+    async function runJob(payload, onDone, label = "Working…", quiet = false) {
+      setBusy(1);
+      setStatus(label);
+      try {
+        const {job_id} = await api("/api/jobs", {method: "POST", body: payload});
+        let job;
+        do {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          job = await api(`/api/jobs/${encodeURIComponent(job_id)}`);
+        } while (job.status === "running");
+        if (job.status === "error") throw new Error(job.error || "The operation failed.");
+        await onDone?.(job.result);
+      } catch (error) {
+        if (!quiet) {
+          setStatus(error.message, "error");
+          window.alert(error.message);
+        }
+      } finally {
+        setBusy(-1);
+        try { await refreshState(); } catch (error) { setStatus(error.message, "error"); }
+      }
+    }
+
+    function showView(name) {
+      document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${name}`));
+      document.querySelectorAll(".nav button").forEach((button) => button.classList.toggle("active", button.dataset.view === name));
+    }
+
+    function openAnswers(title, questions, callback) {
+      const container = $("#questions-container");
+      container.replaceChildren();
+      $("#answers-title").textContent = title;
+      questions.forEach((question, index) => {
+        const block = document.createElement("div");
+        block.className = "question";
+        const label = document.createElement("label");
+        label.textContent = `${index + 1}. ${question}`;
+        const answer = document.createElement("textarea");
+        answer.required = true;
+        answer.dataset.answerIndex = String(index);
+        block.append(label, answer);
+        container.append(block);
+      });
+      const dialog = $("#answers-dialog");
+      dialog.showModal();
+      $("#answers-form").onsubmit = (event) => {
+        event.preventDefault();
+        const answers = [...container.querySelectorAll("textarea")].map((field) => field.value.trim());
+        if (answers.some((answer) => !answer)) {
+          window.alert("Please answer every question.");
+          return;
+        }
+        dialog.close();
+        callback(answers);
+      };
+    }
+
+    function startStudy(mode) {
+      showView("study");
+      $("#study-result-title").textContent = `${mode[0].toUpperCase()}${mode.slice(1)} class`;
+      $("#study-result").textContent = "Preparing your lesson…";
+      runJob(
+        {
+          action: "lesson",
+          mode,
+          furigana: $("#furigana-toggle").checked,
+          romaji: $("#romaji-toggle").checked,
+        },
+        async (lesson) => {
+          currentLesson = lesson;
+          if (mode === "reading") {
+            $("#study-result").textContent = `${lesson.title}\n\n${lesson.passage}\n\nAnswer the questions in the pop-up.`;
+            openAnswers("Reading comprehension", lesson.questions, (answers) => {
+              runJob(
+                {action: "grade", lesson_id: lesson.lesson_id, answers},
+                (result) => {
+                  $("#study-result-title").textContent = "Reading feedback";
+                  $("#study-result").textContent = result.feedback;
+                  setStatus("Reading class saved to your class history.", "success");
+                },
+                "Checking reading answers…",
+              );
+            });
+          } else {
+            $("#study-result").textContent = "The generated dialogue is hidden. Playing audio now…";
+            await runJob(
+              {action: "listen", lesson_id: lesson.lesson_id},
+              () => {
+                $("#study-result").textContent = "Audio finished. The transcript remains hidden; answer the questions below.";
+                openAnswers("Listening comprehension", lesson.questions, (answers) => {
+                  runJob(
+                    {action: "grade", lesson_id: lesson.lesson_id, answers},
+                    (result) => {
+                      $("#study-result-title").textContent = "Listening feedback";
+                      $("#study-result").textContent = result.feedback;
+                      setStatus("Listening class saved to your class history.", "success");
+                    },
+                    "Checking listening answers…",
+                  );
+                });
+              },
+              "Playing listening class…",
+            );
+          }
+        },
+        `Preparing ${mode} class…`,
+      );
+    }
+
+    function startSpeaking() {
+      showView("study");
+      $("#study-result-title").textContent = "Speaking feedback";
+      $("#study-result").textContent = "Recording starts now. Speak clearly for the configured duration…";
+      runJob(
+        {action: "speaking"},
+        (result) => {
+          $("#study-result").textContent = `Transcription\n${result.transcription}\n\nFeedback\n${result.feedback}`;
+          setStatus("Speaking practice saved to your class history.", "success");
+        },
+        "Recording and transcribing…",
+      );
+    }
+
+    function startDiagnostic() {
+      openAnswers("German C1/C2 placement diagnostic", appState.diagnostic_questions, (answers) => {
+        runJob(
+          {action: "diagnostic", answers},
+          (result) => {
+            $("#study-result-title").textContent = "Diagnostic assessment";
+            $("#study-result").textContent = JSON.stringify(result, null, 2);
+            showView("study");
+            setStatus("Diagnostic saved; the syllabus now reflects identified weak areas.", "success");
+          },
+          "Assessing diagnostic answers…",
+        );
+      });
+    }
+
+    async function showHistory(session) {
+      selectedSession = session;
+      try {
+        const history = await api(`/api/history?week=${session.week}&session=${session.session}`);
+        const lines = [
+          `Week ${session.week}, Class ${session.session}`,
+          `Topic: ${session.topic}`,
+          "",
+          JSON.stringify(history, null, 2),
+        ];
+        window.alert(lines.join("\n"));
+      } catch (error) {
+        window.alert(error.message);
+      }
+    }
+
+    async function createProfile(event) {
+      event.preventDefault();
+      try {
+        await api("/api/profile/create", {
+          method: "POST",
+          body: {
+            language: $("#new-language").value.trim(),
+            track_type: $("#new-track").value,
+            current_cefr: $("#new-level").value,
+            hf_repo_id: $("#hf-repo").value.trim(),
+            hf_file: $("#hf-file").value.trim(),
+          },
+        });
+        $("#profile-dialog").close();
+        await refreshState();
+        setStatus("Language profile created.", "success");
+        if (appState.profile?.track_type === "refresher" && appState.profile.language.toLowerCase() === "german") {
+          window.alert("Your German refresher profile is ready. Start the 15-question diagnostic from the Dashboard.");
+        }
+      } catch (error) {
+        window.alert(error.message);
+      }
+    }
+
+    async function switchProfile() {
+      if (!$("#profile-picker").value) return;
+      try {
+        await api("/api/profile/switch", {method: "POST", body: {language: $("#profile-picker").value}});
+        await refreshState();
+      } catch (error) {
+        window.alert(error.message);
+      }
+    }
+
+    async function submitHomework() {
+      const submission = $("#homework-text").value.trim();
+      if (!submission) {
+        window.alert("Enter or choose a homework file first.");
+        return;
+      }
+      runJob(
+        {action: "homework", submission},
+        (grade) => {
+          const lines = [`Grade: ${grade.grade || "Not provided"}`, "", grade.summary || "", "", "Corrections:"];
+          (grade.errors || []).forEach((error) => {
+            lines.push(`• ${error.excerpt || "Error"} — ${error.explanation || ""}`);
+            (error.remediation_drills || []).forEach((drill) => lines.push(`  Drill: ${drill}`));
+          });
+          lines.push("", "Next steps:", ...(grade.action_steps || []).map((step) => `• ${step}`));
+          $("#homework-feedback").textContent = lines.join("\n");
+          setStatus("Homework graded; mistake ledger updated and next class unlocked.", "success");
+        },
+        "Grading homework…",
+      );
+    }
+
+    async function saveSettings() {
+      const body = {
+        backend_mode: $("#backend-mode").value,
+        local_base_url: $("#local-url").value.trim(),
+        local_model: $("#local-model").value.trim(),
+        gemini_model: $("#gemini-model").value.trim(),
+        whisper_cpp_path: $("#whisper-path").value.trim(),
+        whisper_model_path: $("#whisper-model").value.trim(),
+        recording_seconds: $("#record-seconds").value,
+      };
+      try {
+        await api("/api/settings", {method: "POST", body});
+        await refreshState();
+        setStatus("Settings saved.", "success");
+      } catch (error) {
+        window.alert(error.message);
+      }
+    }
+
+    function checkUpdates(quiet = false) {
+      runJob(
+        {action: "updates"},
+        (result) => {
+          if (!result) {
+            setStatus("No Hugging Face model configured for this profile.");
+          } else if (result.offline) {
+            setStatus("Hugging Face unavailable; offline study remains available.");
+          } else if (result.update_available) {
+            window.alert(`Model update available\n\n${result.message}`);
+            setStatus("A Hugging Face model update is available.", "success");
+          } else {
+            setStatus(result.message, "success");
+          }
+        },
+        quiet ? "Checking for model updates…" : "Checking Hugging Face…",
+        quiet,
+      );
+    }
+
+    document.querySelectorAll(".nav button").forEach((button) => {
+      button.addEventListener("click", () => showView(button.dataset.view));
+    });
+    $("#new-profile").addEventListener("click", () => $("#profile-dialog").showModal());
+    $("#profile-form").addEventListener("submit", createProfile);
+    $("#profile-picker").addEventListener("change", switchProfile);
+    $("#reading-button").addEventListener("click", () => startStudy("reading"));
+    $("#listening-button").addEventListener("click", () => startStudy("listening"));
+    $("#speaking-button").addEventListener("click", startSpeaking);
+    $("#diagnostic-button").addEventListener("click", startDiagnostic);
+    $("#homework-submit").addEventListener("click", submitHomework);
+    $("#save-settings").addEventListener("click", saveSettings);
+    $("#check-updates").addEventListener("click", () => checkUpdates(false));
+    $("#history-button").addEventListener("click", () => selectedSession && showHistory(selectedSession));
+    $("#new-track").addEventListener("change", () => {
+      $("#new-level").value = $("#new-track").value === "refresher" ? "C2" : "A1";
+    });
+    $("#homework-file").addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!/\.(txt|md)$/i.test(file.name)) {
+        window.alert("Homework files must end in .txt or .md.");
+        event.target.value = "";
+        return;
+      }
+      try {
+        $("#homework-text").value = await file.text();
+        setStatus(`Loaded ${file.name}.`);
+      } catch (error) {
+        window.alert(`Could not read the file: ${error.message}`);
+      }
+    });
+    document.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => document.getElementById(button.dataset.close).close());
+    });
+
+    refreshState().then(() => {
+      if (appState.profile?.hf_repo_id) setTimeout(() => checkUpdates(true), 500);
+    }).catch((error) => setStatus(error.message, "error"));
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "backend_mode": "local",
+  "gemini_model": "gemini-2.5-flash",
+  "last_known_remote_revision": "",
+  "local_base_url": "http://localhost:8080/v1",
+  "local_model": "local-model",
+  "local_model_last_modified": "",
+  "local_model_path": "",
+  "local_model_sha256": "",
+  "recording_seconds": 15,
+  "request_timeout_seconds": 120,
+  "whisper_cpp_path": "./whisper.cpp/build/bin/whisper-cli",
+  "whisper_model_path": "./whisper.cpp/models/ggml-base.bin"
+}

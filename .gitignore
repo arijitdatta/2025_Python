@@ -3,3 +3,7 @@
 venv/
 **/.venv/
 **/venv/
+
+# Polyglot Academy credentials and local environment
+PolyglotAcademy/.env
+PolyglotAcademy/.venv/

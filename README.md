@@ -21,6 +21,7 @@ run. The script installs that project's `requirements.txt` into the shared
 ```sh
 ./run_project.sh home-weather-station main.py
 ./run_project.sh happychat story_vault_app.py
+./run_project.sh PolyglotAcademy main.py
 ./run_project.sh 2025_PythonLearning Day22_NumpyIntro.py
 ```
 
@@ -49,6 +50,7 @@ Python interpreter will not install them automatically.
 | --- | --- |
 | `2025_PythonLearning` | `2025_PythonLearning/requirements.txt` |
 | `EndoLife` | `EndoLife/requirements.txt` |
+| `PolyglotAcademy` | `PolyglotAcademy/requirements.txt` |
 | `PythonZeroToHero` | `PythonZeroToHero/requirements.txt` and `PythonZeroToHero/pyproject.toml` |
 | `artist-sketch-habit` | `artist-sketch-habit/requirements.txt` |
 | `bank-statement-processor` | `bank-statement-processor/requirements.txt` |
