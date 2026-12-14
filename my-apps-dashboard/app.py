@@ -19,10 +19,13 @@ from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "modules.json"
+LLM_CONFIG_PATH = ROOT / "llm_module.json"
 RUNTIME_PATH = ROOT / ".runtime"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DASHBOARD_PORT", "8765"))
 PENDING_STARTS: dict[str, float] = {}
+LLM_LOCK = threading.RLock()
+STOP_TIMEOUT_SECONDS = 120
 
 
 def default_modules() -> list[dict[str, str]]:
@@ -66,6 +69,180 @@ def save_modules(modules: list[dict[str, str]]) -> None:
     temporary_path.replace(CONFIG_PATH)
 
 
+def _is_llm_command(command: str) -> bool:
+    normalized = command.replace("\\\r\n", " ").replace("\\\n", " ")
+    for line in normalized.splitlines():
+        try:
+            tokens = shlex.split(line, comments=True)
+        except ValueError:
+            continue
+        while tokens and (tokens[0] == "exec" or tokens[0].startswith("PATH=")):
+            tokens.pop(0)
+        if tokens and tokens[0] == "env":
+            tokens.pop(0)
+            while tokens and "=" in tokens[0]:
+                tokens.pop(0)
+        if tokens and Path(tokens[0]).name == "llama-server":
+            return True
+    return False
+
+
+def _validate_llm_module(payload: dict[str, object], existing: dict[str, object] | None = None) -> dict[str, object]:
+    name = payload.get("name")
+    models = payload.get("models")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Give the LLM module a name.")
+    if not isinstance(models, list):
+        raise ValueError("LLM models must be provided as a list.")
+    if len(models) > 10:
+        raise ValueError("An LLM module can contain at most 10 models.")
+
+    validated: list[dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for model in models:
+        if not isinstance(model, dict):
+            raise ValueError("Each LLM model must be an object.")
+        values: dict[str, str] = {}
+        for field in ("name", "path", "command"):
+            value = model.get(field)
+            if not isinstance(value, str):
+                raise ValueError(f"Model {field} must be text.")
+            values[field] = value.strip()
+        values["command"] = values["command"].replace("\r\n", "\n").replace("\r", "\n")
+        if not values["name"]:
+            raise ValueError("Every LLM model needs a name.")
+        if not values["command"]:
+            raise ValueError(f"Enter a launch command for {values['name']}.")
+        model_id = model.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            model_id = uuid.uuid4().hex
+        if model_id in seen_ids:
+            raise ValueError("LLM model IDs must be unique.")
+        seen_ids.add(model_id)
+        validated.append({"id": model_id, **values})
+
+    module_id = payload.get("id")
+    if not isinstance(module_id, str) or not module_id:
+        module_id = (existing or {}).get("id") or uuid.uuid4().hex
+    return {"id": module_id, "name": name.strip(), "models": validated}
+
+
+def load_llm_module() -> dict[str, object] | None:
+    with LLM_LOCK:
+        if LLM_CONFIG_PATH.exists():
+            try:
+                module = json.loads(LLM_CONFIG_PATH.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as error:
+                raise RuntimeError(f"Could not read {LLM_CONFIG_PATH.name}: {error}") from error
+            if not isinstance(module, dict) or not isinstance(module.get("models"), list):
+                raise RuntimeError(f"{LLM_CONFIG_PATH.name} must contain an LLM module and model list.")
+            try:
+                return _validate_llm_module(module, module)
+            except ValueError as error:
+                raise RuntimeError(f"Invalid {LLM_CONFIG_PATH.name}: {error}") from error
+
+        modules = load_modules()
+        model_modules = [module for module in modules if _is_llm_command(module.get("command", ""))]
+        if not model_modules:
+            return None
+
+        migrated = {
+            "id": uuid.uuid4().hex,
+            "name": "LLM Module",
+            "models": [
+                {
+                    "id": module["id"],
+                    "name": module["name"],
+                    "path": module["path"],
+                    "command": module["command"],
+                }
+                for module in model_modules
+            ],
+        }
+        save_modules([module for module in modules if module not in model_modules])
+        save_llm_module(migrated)
+        _ensure_single_active_llm(migrated)
+        return migrated
+
+
+def save_llm_module(module: dict[str, object]) -> None:
+    temporary_path = LLM_CONFIG_PATH.with_suffix(".tmp")
+    temporary_path.write_text(
+        json.dumps(module, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(LLM_CONFIG_PATH)
+
+
+def _ensure_single_active_llm(module: dict[str, object]) -> None:
+    active_models = [
+        model for model in module["models"]
+        if module_is_running(model["id"])
+    ]
+    for model in active_models[1:]:
+        _stop_llm_model(model["id"])
+
+
+def _stop_llm_model(model_id: str) -> None:
+    stop_module(model_id)
+
+
+def llm_module_data(module: dict[str, object] | None) -> dict[str, object] | None:
+    if module is None:
+        return None
+    _ensure_single_active_llm(module)
+    active_seen = False
+    models = []
+    for model in module["models"]:
+        active = module_is_running(model["id"])
+        if active and active_seen:
+            active = False
+        active_seen = active_seen or active
+        models.append({**model, "active": active})
+    return {**module, "models": models}
+
+
+def toggle_llm_model(model_id: str, should_start: bool) -> dict[str, object]:
+    with LLM_LOCK:
+        module = load_llm_module()
+        if module is None:
+            raise KeyError("LLM module not found.")
+        model = next((item for item in module["models"] if item["id"] == model_id), None)
+        if model is None:
+            raise KeyError("LLM model not found.")
+        if should_start:
+            for other in module["models"]:
+                if other["id"] != model_id:
+                    _stop_llm_model(other["id"])
+            if not module_is_running(model_id):
+                start_module(model)
+        else:
+            stop_module(model_id)
+        return llm_module_data(module) or {}
+
+
+def update_llm_module(payload: dict[str, object]) -> dict[str, object]:
+    with LLM_LOCK:
+        current = load_llm_module()
+        validated = _validate_llm_module(payload, current)
+        new_models = {model["id"]: model for model in validated["models"]}
+        for old_model in (current or {}).get("models", []):
+            replacement = new_models.get(old_model["id"])
+            if replacement != old_model:
+                _stop_llm_model(old_model["id"])
+        save_llm_module(validated)
+        return llm_module_data(validated) or {}
+
+
+def delete_llm_module() -> None:
+    with LLM_LOCK:
+        module = load_llm_module()
+        if module is not None:
+            for model in module["models"]:
+                _stop_llm_model(model["id"])
+        LLM_CONFIG_PATH.unlink(missing_ok=True)
+
+
 def get_module(modules: list[dict[str, str]], module_id: str) -> dict[str, str]:
     for module in modules:
         if module["id"] == module_id:
@@ -73,10 +250,11 @@ def get_module(modules: list[dict[str, str]], module_id: str) -> dict[str, str]:
     raise KeyError("Module not found.")
 
 
-def process_details(module_id: str) -> tuple[int, str] | None:
+def process_details(module_id: str) -> tuple[int, str, int] | None:
     pid_file = RUNTIME_PATH / f"{module_id}.pid"
     try:
-        pid_text, started_text = pid_file.read_text(encoding="utf-8").split("|", 1)
+        parts = pid_file.read_text(encoding="utf-8").split("|", 2)
+        pid_text, started_text = parts[:2]
         pid = int(pid_text)
         result = subprocess.run(
             ["ps", "-p", str(pid), "-o", "lstart="],
@@ -89,7 +267,21 @@ def process_details(module_id: str) -> tuple[int, str] | None:
         return None
     if result.returncode != 0 or result.stdout.strip() != started_text.strip():
         return None
-    return pid, started_text.strip()
+    try:
+        process_group = int(parts[2].strip()) if len(parts) == 3 else os.getpgid(pid)
+    except (OSError, ValueError):
+        return None
+    return pid, started_text.strip(), process_group
+
+
+def process_group_is_running(process_group: int) -> bool:
+    try:
+        os.killpg(process_group, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError as error:
+        raise RuntimeError(f"Could not check process group {process_group}: {error}") from error
+    return True
 
 
 def module_is_running(module_id: str) -> bool:
@@ -125,7 +317,7 @@ def start_module(module: dict[str, str]) -> None:
     script = f"set -e\nexport PATH={shlex.quote(launch_path)}:\"$PATH\"\n{command}"
     shell_command = (
         f"cd -- {shlex.quote(str(project_path.resolve()))} && "
-        f"printf '%s|%s' \"$$\" \"$(ps -p $$ -o lstart=)\" "
+        f"printf '%s|%s|%s' \"$$\" \"$(ps -p $$ -o lstart=)\" \"$(ps -p $$ -o pgid=)\" "
         f"> {shlex.quote(str(pid_file))} && "
         f"if [ -e {shlex.quote(str(cancel_file))} ]; then exit 0; fi && "
         f"exec /bin/bash -lc {shlex.quote(script)}"
@@ -158,20 +350,31 @@ def stop_module(module_id: str) -> None:
     details = process_details(module_id)
     if details is None:
         return
-    pid, _ = details
+    _, _, process_group = details
+    if process_group <= 1 or process_group == os.getpgrp():
+        raise RuntimeError(f"Refusing to signal unsafe process group {process_group}.")
     try:
-        os.kill(pid, signal.SIGTERM)
+        os.killpg(process_group, signal.SIGINT)
     except ProcessLookupError:
         return
     except PermissionError as error:
-        raise RuntimeError(f"Could not stop process {pid}: {error}") from error
+        raise RuntimeError(f"Could not send Ctrl+C to process group {process_group}: {error}") from error
+
+    deadline = time.monotonic() + STOP_TIMEOUT_SECONDS
+    while process_group_is_running(process_group):
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"The app has not exited after Ctrl+C within {STOP_TIMEOUT_SECONDS} seconds. "
+                "It may still be shutting down; check its Terminal output. It was not force-killed."
+            )
+        time.sleep(0.1)
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
     server_version = "LocalAppsDashboard/1.0"
 
     def log_message(self, _format: str, *_args: object) -> None:
-        return
+        _ = (_format, _args)
 
     def _send_json(self, payload: object, status: int = 200) -> None:
         body = json.dumps(payload).encode("utf-8")
@@ -217,6 +420,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except RuntimeError as error:
                 self._send_json({"error": str(error)}, 500)
             return
+        if route == "/api/llm-module":
+            try:
+                self._send_json(llm_module_data(load_llm_module()))
+            except RuntimeError as error:
+                self._send_json({"error": str(error)}, 500)
+            return
         if route == "/" or route in ("/app.js", "/style.css"):
             file_path = ROOT / ("index.html" if route == "/" else route[1:])
             try:
@@ -241,6 +450,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path.rstrip("/")
         try:
             modules = load_modules()
+            if route == "/api/llm-module":
+                self._send_json(update_llm_module(self._read_json()), 201)
+                return
+            if route.startswith("/api/llm-models/"):
+                parts = route.split("/")
+                if len(parts) != 5 or parts[4] != "toggle":
+                    self.send_error(404)
+                    return
+                payload = self._read_json()
+                should_start = payload.get("active")
+                if not isinstance(should_start, bool):
+                    raise ValueError("Active must be true or false.")
+                self._send_json(toggle_llm_model(unquote(parts[3]), should_start))
+                return
             if route == "/api/modules":
                 payload = self._read_json()
                 module = self._validated_module(payload)
@@ -293,6 +516,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         if not self._is_local_host():
             return
+        if urlparse(self.path).path.rstrip("/") == "/api/llm-module":
+            try:
+                delete_llm_module()
+                self._send_json({"ok": True})
+            except (OSError, RuntimeError) as error:
+                self._send_json({"error": str(error)}, 500)
+            return
         parts = urlparse(self.path).path.rstrip("/").split("/")
         if len(parts) != 4 or parts[:3] != ["", "api", "modules"]:
             self.send_error(404)
@@ -324,6 +554,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raise ValueError("Give this module a name.")
         if not values["command"]:
             raise ValueError("Enter a terminal command.")
+        if _is_llm_command(values["command"]):
+            raise ValueError("Configure llama-server commands in the dedicated LLM module.")
         return {"id": module_id or uuid.uuid4().hex, **values}
 
 

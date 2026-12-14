@@ -17,8 +17,10 @@ class DashboardApiTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
         self.config_patch = patch.object(app, "CONFIG_PATH", self.root / "modules.json")
+        self.llm_config_patch = patch.object(app, "LLM_CONFIG_PATH", self.root / "llm_module.json")
         self.runtime_patch = patch.object(app, "RUNTIME_PATH", self.root / ".runtime")
         self.config_patch.start()
+        self.llm_config_patch.start()
         self.runtime_patch.start()
         self.pending_patch = patch.dict(app.PENDING_STARTS, {}, clear=True)
         self.pending_patch.start()
@@ -33,6 +35,7 @@ class DashboardApiTests(unittest.TestCase):
         self.thread.join()
         self.pending_patch.stop()
         self.runtime_patch.stop()
+        self.llm_config_patch.stop()
         self.config_patch.stop()
         self.temp_dir.cleanup()
 
@@ -73,6 +76,83 @@ class DashboardApiTests(unittest.TestCase):
         status, result = self.request_json(f"/api/modules/{added['id']}", "DELETE")
         self.assertEqual(status, 200)
         self.assertTrue(result["ok"])
+
+    def test_llm_server_modules_migrate_into_one_exclusive_module(self):
+        standard = {
+            "id": "standard-app",
+            "name": "Python service",
+            "path": "",
+            "command": "python3 app.py",
+        }
+        servers = [
+            {
+                "id": f"model-{index}",
+                "name": f"Model {index}",
+                "path": "",
+                "command": f"llama-server -m model-{index}.gguf --port 808{index}",
+            }
+            for index in range(3)
+        ]
+        app.save_modules([standard, *servers])
+
+        module = app.load_llm_module()
+
+        self.assertEqual(len(module["models"]), 3)
+        self.assertEqual([model["id"] for model in module["models"]], [model["id"] for model in servers])
+        self.assertEqual(app.load_modules(), [standard])
+        self.assertTrue(app.LLM_CONFIG_PATH.exists())
+
+    def test_llm_module_rejects_more_than_ten_models(self):
+        payload = {
+            "name": "Models",
+            "models": [
+                {"name": f"Model {index}", "path": "", "command": f"llama-server -m {index}.gguf"}
+                for index in range(11)
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "at most 10"):
+            app._validate_llm_module(payload)
+
+    def test_starting_a_different_llm_model_stops_the_previous_one(self):
+        project_path = self.root / "models"
+        project_path.mkdir()
+        module = {
+            "id": "llm-module",
+            "name": "LLM Module",
+            "models": [
+                {"id": "model-a", "name": "Model A", "path": str(project_path), "command": "llama-server -m a.gguf"},
+                {"id": "model-b", "name": "Model B", "path": str(project_path), "command": "llama-server -m b.gguf"},
+            ],
+        }
+        app.save_llm_module(module)
+        with patch.object(app.os, "uname", return_value=type("Uname", (), {"sysname": "Darwin"})()):
+            with patch.object(app.subprocess, "run") as run:
+                app.toggle_llm_model("model-a", True)
+                self.assertIn("model-a", app.PENDING_STARTS)
+
+                result = app.toggle_llm_model("model-b", True)
+
+        self.assertNotIn("model-a", app.PENDING_STARTS)
+        self.assertIn("model-b", app.PENDING_STARTS)
+        self.assertTrue((app.RUNTIME_PATH / "model-a.cancel").exists())
+        self.assertEqual([model["id"] for model in result["models"] if model["active"]], ["model-b"])
+        self.assertEqual(run.call_count, 2)
+
+    def test_disabling_current_llm_model_allows_no_model_running(self):
+        module = {
+            "id": "llm-module",
+            "name": "LLM Module",
+            "models": [
+                {"id": "model-a", "name": "Model A", "path": "", "command": "llama-server -m a.gguf"},
+            ],
+        }
+        app.save_llm_module(module)
+        app.PENDING_STARTS["model-a"] = app.time.monotonic()
+
+        result = app.toggle_llm_model("model-a", False)
+
+        self.assertEqual(result["models"][0]["active"], False)
+        self.assertNotIn("model-a", app.PENDING_STARTS)
 
     def test_accepts_multiline_python_setup_commands(self):
         command = (
@@ -153,6 +233,9 @@ class DashboardApiTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(fake_server))
+        pid_record = (app.RUNTIME_PATH / "path-check.pid").read_text(encoding="utf-8").split("|", 2)
+        self.assertEqual(len(pid_record), 3)
+        self.assertTrue(pid_record[2].strip().isdigit())
 
     def test_launch_without_a_folder_uses_home_directory(self):
         command = (
@@ -187,6 +270,28 @@ class DashboardApiTests(unittest.TestCase):
         app.stop_module("test-module")
         self.assertFalse(app.module_is_running("test-module"))
         self.assertTrue((app.RUNTIME_PATH / "test-module.cancel").exists())
+
+    def test_stop_sends_ctrl_c_to_the_process_group_and_waits_for_exit(self):
+        with patch.object(app, "process_details", return_value=(123, "started", 456)):
+            with patch.object(app.os, "getpgrp", return_value=789):
+                with patch.object(app.os, "killpg") as killpg:
+                    with patch.object(app, "process_group_is_running", side_effect=[True, False]):
+                        with patch.object(app.time, "sleep") as sleep:
+                            app.stop_module("spring-app")
+
+        killpg.assert_called_once_with(456, app.signal.SIGINT)
+        sleep.assert_called_once_with(0.1)
+
+    def test_stop_does_not_force_kill_when_graceful_shutdown_times_out(self):
+        with patch.object(app, "process_details", return_value=(123, "started", 456)):
+            with patch.object(app.os, "getpgrp", return_value=789):
+                with patch.object(app.os, "killpg") as killpg:
+                    with patch.object(app, "process_group_is_running", return_value=True):
+                        with patch.object(app, "STOP_TIMEOUT_SECONDS", 0):
+                            with self.assertRaisesRegex(RuntimeError, "was not force-killed"):
+                                app.stop_module("spring-app")
+
+        killpg.assert_called_once_with(456, app.signal.SIGINT)
 
 
 if __name__ == "__main__":

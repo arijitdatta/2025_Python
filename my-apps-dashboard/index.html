@@ -46,8 +46,20 @@
             <span class="status-value">127.0.0.1 <small>· SECURE</small></span>
           </div>
           <div class="status-spacer"></div>
-          <span class="status-note"><span class="status-note-mark">i</span> Toggle a switch to launch in Terminal</span>
+          <span class="status-note"><span class="status-note-mark">i</span> LLM switches keep at most one model running</span>
         </section>
+
+        <section class="llm-heading">
+          <div>
+            <p class="eyebrow">MODEL CONTROL</p>
+            <h2>LLM module <span id="llm-model-total" class="total-pill">00 / 10</span></h2>
+          </div>
+          <div class="llm-actions">
+            <span class="hangar-caption">ONE MODEL AT A TIME</span>
+            <button class="add-button" id="configure-llm" type="button">＋ CREATE LLM MODULE</button>
+          </div>
+        </section>
+        <section class="llm-grid" id="llm-grid" aria-live="polite"></section>
 
         <section class="hangar-heading">
           <div>
@@ -95,6 +107,37 @@
           <span class="action-spacer"></span>
           <button class="cancel-button" id="dialog-cancel" type="button">CANCEL</button>
           <button class="save-button" type="submit">SAVE MODULE <span>→</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="llm-dialog" class="module-dialog llm-dialog">
+      <form id="llm-form">
+        <div class="dialog-top">
+          <div>
+            <p class="eyebrow">MODEL CONFIGURATION</p>
+            <h2 id="llm-dialog-title">Configure LLM module</h2>
+          </div>
+          <button class="icon-button" id="llm-dialog-close" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <label>
+          MODULE NAME
+          <input name="name" maxlength="48" placeholder="e.g. Language Models" required>
+        </label>
+        <div class="model-editor-heading">
+          <div>
+            <h3>MODEL TOGGLES <span id="model-editor-count">0 / 10</span></h3>
+            <p class="field-help">Add up to ten model names and their launch commands. Only one can run at a time.</p>
+          </div>
+          <button class="cancel-button" id="add-llm-model" type="button">＋ ADD MODEL</button>
+        </div>
+        <div id="llm-model-rows"></div>
+        <p class="dialog-error" id="llm-dialog-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="delete-button" id="delete-llm-module" type="button">REMOVE LLM MODULE</button>
+          <span class="action-spacer"></span>
+          <button class="cancel-button" id="llm-dialog-cancel" type="button">CANCEL</button>
+          <button class="save-button" type="submit">SAVE LLM MODULE <span>→</span></button>
         </div>
       </form>
     </dialog>

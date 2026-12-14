@@ -1,0 +1,101 @@
+{
+  "sessions": [
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice konjunktiv i: indirect speech and reported claims",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating konjunktiv i: indirect speech and reported claims.",
+      "session": 1,
+      "status": "active",
+      "topic": "Konjunktiv I: indirect speech and reported claims",
+      "week": 1
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice konjunktiv ii: counterfactuals and diplomatic requests",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating konjunktiv ii: counterfactuals and diplomatic requests.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Konjunktiv II: counterfactuals and diplomatic requests",
+      "week": 1
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice nominalisierung and precise academic prose",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating nominalisierung and precise academic prose.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Nominalisierung and precise academic prose",
+      "week": 2
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice idioms, collocations, and phraseological nuance",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating idioms, collocations, and phraseological nuance.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Idioms, collocations, and phraseological nuance",
+      "week": 2
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice register shifts: formal, neutral, and colloquial",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating register shifts: formal, neutral, and colloquial.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Register shifts: formal, neutral, and colloquial",
+      "week": 3
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice stylistic editing: concision, emphasis, and rhythm",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating stylistic editing: concision, emphasis, and rhythm.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Stylistic editing: concision, emphasis, and rhythm",
+      "week": 3
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice complex syntax and information structure",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating complex syntax and information structure.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Complex syntax and information structure",
+      "week": 4
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice c1/c2 argumentation and evidence",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating c1/c2 argumentation and evidence.",
+      "session": 2,
+      "status": "locked",
+      "topic": "C1/C2 argumentation and evidence",
+      "week": 4
+    }
+  ],
+  "sessions_per_week": 2
+}
