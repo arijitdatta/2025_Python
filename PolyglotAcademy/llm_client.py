@@ -18,6 +18,86 @@ class LLMClient:
     def __init__(self, state: StateManager) -> None:
         self.state = state
         load_dotenv(state.root / ".env")
+        self._gemini_usage = {
+            "requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "last_model": None,
+            "last_reason": None,
+            "rate_limit_errors": 0,
+        }
+        self._gemini_discovery = {
+            "available": False,
+            "models": [],
+            "selected_model": None,
+            "message": "Not checked.",
+        }
+        self._discover_gemini_models()
+
+    def gemini_status(self) -> dict[str, Any]:
+        return {**self._gemini_discovery, "usage": dict(self._gemini_usage)}
+
+    def refresh_gemini_discovery(self) -> dict[str, Any]:
+        load_dotenv(self.state.root / ".env", override=True)
+        self._discover_gemini_models()
+        return self.gemini_status()
+
+    def _discover_gemini_models(self) -> None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            self._gemini_discovery = {
+                "available": False,
+                "models": [],
+                "selected_model": None,
+                "message": "GEMINI_API_KEY is not configured.",
+            }
+            return
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=10_000))
+            models = []
+            for model in client.models.list():
+                name = str(getattr(model, "name", "")).removeprefix("models/")
+                if name:
+                    models.append({
+                        "id": name,
+                        "display_name": getattr(model, "display_name", None) or name,
+                    })
+            selected = self._preferred_gemini_model(models)
+            self._gemini_discovery = {
+                "available": bool(models),
+                "models": models,
+                "selected_model": selected,
+                "message": "Models discovered from the Gemini API." if models else "No models returned.",
+            }
+        except Exception as exc:
+            self._gemini_discovery = {
+                "available": False,
+                "models": [],
+                "selected_model": None,
+                "message": f"Model discovery failed: {exc}",
+            }
+
+    def _preferred_gemini_model(
+        self,
+        models: list[dict[str, Any]],
+        *,
+        complex_task: bool = False,
+    ) -> str | None:
+        ids = {model["id"] for model in models}
+        preferences = (
+            ("gemini-helium", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite")
+            if complex_task else
+            ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-helium", "gemini-2.5-flash")
+        )
+        for preference in preferences:
+            if preference in ids:
+                return preference
+        freeish = [model["id"] for model in models if "flash" in model["id"].lower() and "preview" not in model["id"].lower()]
+        return freeish[0] if freeish else next(iter(ids), None)
 
     def complete(
         self,
@@ -65,13 +145,38 @@ class LLMClient:
             if isinstance(result, dict):
                 return result
             try:
-                return json.loads(result)
+                parsed = self._parse_json_object(result)
+                return parsed
             except json.JSONDecodeError as exc:
                 raise LLMError(f"Model returned invalid JSON: {exc}") from exc
         return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
 
     @staticmethod
+    def _parse_json_object(result: str) -> dict[str, Any]:
+        if not isinstance(result, str):
+            raise LLMError("Model returned invalid JSON: response was not text.")
+        text = result.strip()
+        if text.startswith("```"):
+            lines = text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            text = "\n".join(lines).strip()
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            start = text.find("{")
+            end = text.rfind("}")
+            if start == -1 or end <= start:
+                raise
+            parsed = json.loads(text[start:end + 1])
+        if not isinstance(parsed, dict):
+            raise LLMError("Model returned JSON but it was not a JSON object.")
+        return parsed
+
     def _call_backend(
+        self,
         backend: str,
         system_prompt: str,
         user_content: dict[str, Any],
@@ -112,19 +217,56 @@ class LLMClient:
                 from google.genai import types
 
                 client = genai.Client(api_key=api_key)
+                complex_task = any(word in system_prompt.lower() for word in (
+                    "diagnostic", "assess", "grade", "critique", "complex", "nuance",
+                ))
+                models = self._gemini_discovery.get("models", [])
+                model = self._preferred_gemini_model(models, complex_task=complex_task)
+                reason = (
+                    "Complex task: selected a higher-quality available model."
+                    if complex_task else
+                    "Routine task: selected the fastest available model."
+                )
                 generation_config: dict[str, Any] = {
                     "system_instruction": system_prompt,
                     "temperature": 0.35,
                 }
                 if json_mode:
                     generation_config["response_mime_type"] = "application/json"
-                response = client.models.generate_content(
-                    model=config["gemini_model"],
-                    contents=json.dumps(user_content, ensure_ascii=False),
-                    config=types.GenerateContentConfig(**generation_config),
-                )
+                available_ids = [item["id"] for item in models]
+                fallback_models = ("gemini-2.5-flash", "gemini-2.0-flash")
+                models_to_try = tuple(dict.fromkeys((model, *available_ids, *fallback_models))) if model else tuple(dict.fromkeys((*available_ids, *fallback_models)))
+                last_error: Exception | None = None
+                for candidate in models_to_try:
+                    try:
+                        response = client.models.generate_content(
+                            model=candidate,
+                            contents=json.dumps(user_content, ensure_ascii=False),
+                            config=types.GenerateContentConfig(**generation_config),
+                        )
+                        model = candidate
+                        break
+                    except Exception as exc:
+                        last_error = exc
+                        error_text = str(exc).lower()
+                        if "429" in error_text or "resource_exhausted" in error_text:
+                            self._gemini_usage["rate_limit_errors"] += 1
+                        if "404" not in error_text and "not_found" not in error_text:
+                            raise
+                else:
+                    raise LLMError(
+                        f"Gemini model not found. Tried: {', '.join(models_to_try)}. "
+                        f"Choose a model available to your API project/key. Last error: {last_error}"
+                    )
                 if response.text is None:
                     raise LLMError("Gemini returned an empty response.")
+                usage = getattr(response, "usage_metadata", None)
+                self._gemini_usage["requests"] += 1
+                self._gemini_usage["input_tokens"] += int(getattr(usage, "prompt_token_count", 0) or 0)
+                self._gemini_usage["output_tokens"] += int(getattr(usage, "candidates_token_count", 0) or 0)
+                self._gemini_usage["total_tokens"] += int(getattr(usage, "total_token_count", 0) or 0)
+                self._gemini_usage["last_model"] = model
+                self._gemini_usage["last_reason"] = reason
                 return response.text
             except ImportError as exc:
                 raise LLMError("Install google-genai to use the Gemini backend.") from exc

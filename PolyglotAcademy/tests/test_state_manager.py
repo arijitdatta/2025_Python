@@ -5,10 +5,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from state_manager import StateError, StateManager
+from state_manager import is_german_language, StateError, StateManager
 
 
 class StateManagerTests(unittest.TestCase):
+    def test_german_language_aliases_are_recognized(self) -> None:
+        self.assertTrue(is_german_language("German"))
+        self.assertTrue(is_german_language("DE"))
+        self.assertTrue(is_german_language("Deutsch"))
+        self.assertFalse(is_german_language("Italian"))
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.state = StateManager(Path(self.temporary.name))

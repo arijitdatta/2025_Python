@@ -13,6 +13,10 @@ class StateError(Exception):
     """Raised when persisted school state is invalid or a transition is disallowed."""
 
 
+def is_german_language(language: str) -> bool:
+    return language.strip().casefold() in {"german", "de", "deutsch"}
+
+
 @dataclass
 class Profile:
     language: str
@@ -126,6 +130,23 @@ class StateManager:
     def save_config(self, config: dict[str, Any]) -> None:
         self._write_json(self.config_path, config)
 
+    def set_gemini_api_key(self, api_key: str) -> None:
+        env_path = self.root / ".env"
+        lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+        replaced = False
+        updated = []
+        for line in lines:
+            if line.strip().startswith("GEMINI_API_KEY="):
+                updated.append(f"GEMINI_API_KEY={api_key}")
+                replaced = True
+            else:
+                updated.append(line)
+        if not replaced:
+            updated.append(f"GEMINI_API_KEY={api_key}")
+        env_path.write_text("\n".join(updated).rstrip() + "\n", encoding="utf-8")
+        env_path.chmod(0o600)
+        os.environ["GEMINI_API_KEY"] = api_key
+
     @property
     def active_language(self) -> str | None:
         if not self.active_path.exists():
@@ -216,7 +237,14 @@ class StateManager:
                     "homework_assignment": f"Complete a short written task demonstrating {topic.lower()}.",
                 }
             )
-        return {"sessions_per_week": 2, "sessions": sessions}
+        return {
+            "sessions_per_week": 2,
+            "sessions": sessions,
+            "planning_notice": (
+                "Week and session labels are planning markers, not completion estimates. "
+                "CEFR progression, especially C1/C2, varies greatly and requires sustained study."
+            ),
+        }
 
     @staticmethod
     def _generic_topics() -> list[tuple[str, str]]:

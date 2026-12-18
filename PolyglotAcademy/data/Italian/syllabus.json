@@ -1,0 +1,149 @@
+{
+  "sessions": [
+    {
+      "cefr_target": "A1",
+      "classwork_objectives": [
+        "Understand and practice alphabet, pronunciation, greetings, and classroom phrases",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating alphabet, pronunciation, greetings, and classroom phrases.",
+      "session": 1,
+      "status": "active",
+      "topic": "Alphabet, pronunciation, greetings, and classroom phrases",
+      "week": 1
+    },
+    {
+      "cefr_target": "A1",
+      "classwork_objectives": [
+        "Understand and practice articles, gender, and singular/plural nouns",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating articles, gender, and singular/plural nouns.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Articles, gender, and singular/plural nouns",
+      "week": 1
+    },
+    {
+      "cefr_target": "A1",
+      "classwork_objectives": [
+        "Understand and practice present tense of essere, avere, and regular verbs",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating present tense of essere, avere, and regular verbs.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Present tense of essere, avere, and regular verbs",
+      "week": 2
+    },
+    {
+      "cefr_target": "A2",
+      "classwork_objectives": [
+        "Understand and practice daily routines, time, and common irregular verbs",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating daily routines, time, and common irregular verbs.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Daily routines, time, and common irregular verbs",
+      "week": 2
+    },
+    {
+      "cefr_target": "A2",
+      "classwork_objectives": [
+        "Understand and practice past events with passato prossimo",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating past events with passato prossimo.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Past events with passato prossimo",
+      "week": 3
+    },
+    {
+      "cefr_target": "B1",
+      "classwork_objectives": [
+        "Understand and practice opinions, plans, and connected narration",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating opinions, plans, and connected narration.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Opinions, plans, and connected narration",
+      "week": 3
+    },
+    {
+      "cefr_target": "B1",
+      "classwork_objectives": [
+        "Understand and practice imperfetto versus passato prossimo",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating imperfetto versus passato prossimo.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Imperfetto versus passato prossimo",
+      "week": 4
+    },
+    {
+      "cefr_target": "B2",
+      "classwork_objectives": [
+        "Understand and practice subjunctive mood and complex clauses",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating subjunctive mood and complex clauses.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Subjunctive mood and complex clauses",
+      "week": 4
+    },
+    {
+      "cefr_target": "B2",
+      "classwork_objectives": [
+        "Understand and practice argumentation, idioms, and register",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating argumentation, idioms, and register.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Argumentation, idioms, and register",
+      "week": 5
+    },
+    {
+      "cefr_target": "C1",
+      "classwork_objectives": [
+        "Understand and practice academic and professional communication",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating academic and professional communication.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Academic and professional communication",
+      "week": 5
+    },
+    {
+      "cefr_target": "C1",
+      "classwork_objectives": [
+        "Understand and practice stylistic variation and extended discourse",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating stylistic variation and extended discourse.",
+      "session": 1,
+      "status": "locked",
+      "topic": "Stylistic variation and extended discourse",
+      "week": 6
+    },
+    {
+      "cefr_target": "C2",
+      "classwork_objectives": [
+        "Understand and practice literary nuance, rhetoric, and idiomatic mastery",
+        "Produce accurate target-language examples"
+      ],
+      "homework_assignment": "Complete a short written task demonstrating literary nuance, rhetoric, and idiomatic mastery.",
+      "session": 2,
+      "status": "locked",
+      "topic": "Literary nuance, rhetoric, and idiomatic mastery",
+      "week": 6
+    }
+  ],
+  "sessions_per_week": 2
+}

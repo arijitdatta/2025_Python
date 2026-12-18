@@ -10,6 +10,34 @@ from state_manager import StateManager
 
 
 class LLMClientTests(unittest.TestCase):
+    def test_json_mode_accepts_fenced_object(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            state = StateManager(Path(temporary))
+            state.create_profile("Italian", "zero_to_hero")
+            response = Mock()
+            response.raise_for_status = Mock()
+            response.json.return_value = {
+                "choices": [{"message": {"content": "```json\n{\"passage\":\"Ciao\",\"questions\":[\"Come stai?\"]}\n```"}}]
+            }
+            with patch("llm_client.requests.post", return_value=response):
+                result = LLMClient(state).complete("Create a reading lesson", json_mode=True)
+
+            self.assertEqual(result, {"passage": "Ciao", "questions": ["Come stai?"]})
+
+    def test_json_mode_accepts_object_with_surrounding_text(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            state = StateManager(Path(temporary))
+            state.create_profile("Italian", "zero_to_hero")
+            response = Mock()
+            response.raise_for_status = Mock()
+            response.json.return_value = {
+                "choices": [{"message": {"content": "Here is the lesson:\n{\"passage\":\"Ciao\",\"questions\":[\"Come stai?\"]}\nDone."}}]
+            }
+            with patch("llm_client.requests.post", return_value=response):
+                result = LLMClient(state).complete("Create a reading lesson", json_mode=True)
+
+            self.assertEqual(result, {"passage": "Ciao", "questions": ["Come stai?"]})
+
     def test_json_request_injects_fresh_profile_session_and_mistakes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             state = StateManager(Path(temporary))

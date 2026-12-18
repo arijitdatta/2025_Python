@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import threading
 import webbrowser
@@ -11,7 +12,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from llm_client import LLMClient
-from state_manager import StateError, StateManager
+from state_manager import is_german_language, StateError, StateManager
 from study_service import StudyService
 from update_checker import UpdateChecker
 
@@ -83,11 +84,13 @@ class AcademyApplication:
             "syllabus": syllabus,
             "active_session": active_session,
             "mistakes": ledger.get("mistakes", []),
+            "gemini_api_key_configured": bool(os.getenv("GEMINI_API_KEY")),
+            "gemini": self.llm.gemini_status(),
             "diagnostic_questions": (
                 self.state.diagnostic_questions()
                 if profile
                 and profile.track_type == "refresher"
-                and profile.language.casefold() == "german"
+                and is_german_language(profile.language)
                 else []
             ),
             "config": config,
@@ -147,6 +150,8 @@ class AcademyApplication:
         }
         if mode == "reading":
             result["passage"] = lesson["passage"]
+            result["teaching_notes"] = lesson.get("teaching_notes", "")
+            result["glossary"] = lesson.get("glossary", [])
         return result
 
     def _lesson_id(self, payload: dict[str, Any]) -> str:
@@ -249,6 +254,9 @@ class AcademyApplication:
         backend = payload.get("backend_mode")
         if backend not in {"local", "gemini", "hybrid"}:
             raise StateError("Choose local, Gemini, or hybrid mode.")
+        api_key = payload.get("gemini_api_key")
+        if isinstance(api_key, str) and api_key.strip():
+            self.state.set_gemini_api_key(api_key.strip())
         config = self.state.config
         for key in ("local_base_url", "local_model", "gemini_model", "whisper_cpp_path", "whisper_model_path"):
             value = payload.get(key)
@@ -268,6 +276,7 @@ class AcademyApplication:
         config["backend_mode"] = backend
         self.state.save_config(config)
         self.state.set_backend_mode(backend)
+        self.llm.refresh_gemini_discovery()
         return {"saved": True}
 
 

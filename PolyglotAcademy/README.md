@@ -32,13 +32,20 @@ Start the local model server in another terminal, for example:
 llama-server -m /path/to/model.gguf --host 127.0.0.1 --port 8080
 ```
 
-Gemini is optional. Add `GEMINI_API_KEY` to `PolyglotAcademy/.env` and select
-Gemini or hybrid mode in the **Settings** tab. `.env` is ignored by Git.
+Gemini is optional. In Google AI Studio, open **Get API key**, create or choose
+a key/project, and copy the API key. Paste that key into the Gemini section of
+the **Settings** tab (or add `GEMINI_API_KEY` to `PolyglotAcademy/.env`
+manually). The app discovers available models from the Gemini API at startup
+and routes routine versus complex tasks automatically; you do not enter model
+identifiers. Active free-tier limits are account/project specific and should be
+checked in Google AI Studio. `.env` is ignored by Git.
 
 ## Using the application
 
-- **Dashboard:** create/switch profiles, view the two-classes-per-week syllabus,
-  course progress, class objectives, and saved class logs. German refresher
+- **Dashboard:** create/switch profiles, view the course milestone outline,
+  course progress, class objectives, and saved class logs. Week/class labels are
+  planning markers, not a guarantee or estimate of how quickly CEFR levels are
+  reached. C1/C2 mastery requires substantial study and practice. German refresher
   profiles show the 15-question C1/C2 placement diagnostic.
 - **Study:** start Reading, Listening, or Speaking for the currently active
   class. Reading aids can be toggled for Japanese. Reading/listening comprehension

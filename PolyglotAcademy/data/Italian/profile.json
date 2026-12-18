@@ -1,0 +1,9 @@
+{
+  "active_backend": "gemini",
+  "current_cefr": "A1",
+  "hf_file": null,
+  "hf_repo_id": null,
+  "language": "Italian",
+  "local_model": "local-model",
+  "track_type": "zero_to_hero"
+}

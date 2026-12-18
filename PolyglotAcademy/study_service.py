@@ -4,7 +4,7 @@ from typing import Any
 
 from audio_engine import AudioEngine
 from llm_client import LLMClient, LLMError
-from state_manager import Profile, StateError, StateManager
+from state_manager import is_german_language, Profile, StateError, StateManager
 
 
 class StudyService:
@@ -23,10 +23,43 @@ class StudyService:
             raise StateError("Lesson mode must be reading or listening.")
         profile, session = self.state.load_active_session()
         if mode == "reading":
+            if (
+                profile.language.casefold() == "italian"
+                and profile.current_cefr == "A1"
+                and session.get("week") == 1
+                and session.get("session") == 1
+            ):
+                lesson = {
+                    "title": "First Italian words: greetings and thanks",
+                    "passage": "Ciao. Buongiorno. Grazie.",
+                    "teaching_notes": (
+                        "You are learning three useful greetings/thanks. Listen to each phrase, "
+                        "read its English meaning, and repeat it. No prior Italian knowledge is assumed."
+                    ),
+                    "glossary": [
+                        {"target": "Ciao", "meaning": "Hello / Hi", "pronunciation": "CHOW"},
+                        {"target": "Buongiorno", "meaning": "Good morning / Good day", "pronunciation": "bwon-JOR-no"},
+                        {"target": "Grazie", "meaning": "Thank you", "pronunciation": "GRAH-tsyeh"},
+                    ],
+                    "questions": [
+                        "Which taught word means “Hello / Hi”?",
+                        "Which taught word means “Thank you”?",
+                    ],
+                }
+                return profile, session, lesson
             instruction = (
-                "Create a level-appropriate reading lesson as a JSON object with passage and a "
-                "questions array. Include comprehension and nuance questions. For Japanese "
-                "beginners respect the requested furigana and romaji options."
+                "Create a beginner reading lesson as a JSON object. Teach before testing. "
+                "Use the authoritative active syllabus topic and current CEFR level; do not "
+                "introduce a later or unrelated lesson. For a true beginner (A1/zero prior "
+                "knowledge), use 3-5 target-language words or phrases only, plus English "
+                "translations and pronunciation guidance. Do not use a title or passage filled "
+                "with unfamiliar words. Include: title, a very short passage, teaching_notes "
+                "(an English explanation of what is being taught), glossary (objects with "
+                "target, meaning, and pronunciation), and 2-3 optional very easy recall "
+                "questions whose answers are directly in the taught passage/glossary. "
+                "Write question prompts in English and allow English answers. Do not ask "
+                "the learner to infer, translate unseen vocabulary, or answer in the target "
+                "language. For Japanese beginners respect requested furigana and romaji."
             )
             extra_context = {
                 "japanese_reading_aids": {"furigana": furigana, "romaji": romaji}
@@ -47,6 +80,24 @@ class StudyService:
         questions = lesson.get("questions")
         if not isinstance(questions, list) or not questions:
             raise LLMError(f"{mode.title()} response must contain a non-empty questions array.")
+        normalized_questions = []
+        for index, question in enumerate(questions):
+            if isinstance(question, str) and question.strip():
+                normalized_questions.append(question.strip())
+            elif isinstance(question, dict):
+                text = next(
+                    (
+                        question[key].strip()
+                        for key in ("question", "prompt", "text", "question_text")
+                        if isinstance(question.get(key), str) and question[key].strip()
+                    ),
+                    "",
+                )
+                if text:
+                    normalized_questions.append(text)
+            if len(normalized_questions) <= index:
+                raise LLMError(f"{mode.title()} question {index + 1} has no readable prompt.")
+        lesson["questions"] = normalized_questions
         if mode == "reading":
             passage = lesson.get("passage")
             if not isinstance(passage, str) or not passage.strip():
@@ -128,7 +179,7 @@ class StudyService:
 
     def run_diagnostic(self, answers: list[str]) -> dict[str, Any]:
         profile, _ = self.state.load_active()
-        if profile.track_type != "refresher" or profile.language.casefold() != "german":
+        if profile.track_type != "refresher" or not is_german_language(profile.language):
             raise StateError("The C1/C2 diagnostic is available for a German refresher profile.")
         questions = self.state.diagnostic_questions()
         if len(answers) != len(questions) or any(not answer.strip() for answer in answers):

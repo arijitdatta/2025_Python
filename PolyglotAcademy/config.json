@@ -1,10 +1,10 @@
 {
-  "backend_mode": "local",
+  "backend_mode": "gemini",
   "gemini_model": "gemini-2.5-flash",
-  "last_known_remote_revision": "",
+  "last_known_remote_revision": "55e5590cc457e42ed197c34c5b10403472b05d54",
   "local_base_url": "http://localhost:8080/v1",
   "local_model": "local-model",
-  "local_model_last_modified": "",
+  "local_model_last_modified": "2024-12-03T00:27:19.000Z",
   "local_model_path": "",
   "local_model_sha256": "",
   "recording_seconds": 15,
